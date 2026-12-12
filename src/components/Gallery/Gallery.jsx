@@ -1,173 +1,223 @@
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useLayoutEffect } from "react";
 import { observer } from "mobx-react-lite";
-import { LoadingOutlined, FrownOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
-import { Spin } from "antd";
 
 import { pageStore } from "../../store/pageStore";
 import { pictureStore } from "../../store/pictureStore";
+import { thumbUrl } from "../../helpers/images";
 import { Overlay } from "../Overlay/Overlay";
-import { PinInput } from "../PinInput/PinInput";
-import { Title } from "../Title/Title";
-import useImage from "../../helpers/useImage";
+import { Header } from "../Header/Header";
+import { QuietToggle } from "../QuietToggle/QuietToggle";
 
 import "./Gallery.less";
 
+const pad = (n) => String(n).padStart(2, "0");
+const clamp = (v, min, max) => Math.min(Math.max(v, min), max);
+
+// Horizontal film strip. Scroll position is eased in a rAF loop; every card
+// is rotated / pushed back in 3D according to its distance from the centre,
+// and the whole stage leans toward the cursor (via --mx / --my).
 export const Gallery = observer(() => {
-  const [imageDesc, setImageDesc] = useState(false);
-  const [showOverlay, setShowOverlay] = useState(false);
   const { t } = useTranslation();
+  const [active, setActive] = useState(0);
+  const [showOverlay, setShowOverlay] = useState(false);
 
-  const elementForCursor = document.getElementById("image-container");
-  const track = document.getElementById("image-track");
-  const mouseDownAt = useRef(0);
-  const prevPercentage = useRef(0);
-  const percentage = useRef(0);
+  const pictures = pictureStore.getVisiblePictures();
+  const trackRef = useRef(null);
+  const cardsRef = useRef([]);
+  const state = useRef({ target: 0, current: 0, step: 1, max: 0 });
+  const drag = useRef({ down: false, x: 0, start: 0, moved: 0 });
+  const snapTimer = useRef(null);
+  const activeRef = useRef(0);
 
-  const handleOnDown = (e) => {
-    mouseDownAt.current = e.clientX;
-    elementForCursor.style.cursor = "grabbing";
+  const measure = () => {
+    const first = cardsRef.current[0];
+    const second = cardsRef.current[1];
+    if (!first) return;
+    const step = second ? second.offsetLeft - first.offsetLeft : first.offsetWidth;
+    state.current.step = step;
+    state.current.max = step * (pictures.length - 1);
+    state.current.target = clamp(state.current.target, 0, state.current.max);
   };
 
-  const handleOnUp = () => {
-    mouseDownAt.current = 0;
-    prevPercentage.current = percentage.current;
-    elementForCursor.style.cursor = "grab";
+  const snap = () => {
+    const s = state.current;
+    s.target = clamp(Math.round(s.target / s.step) * s.step, 0, s.max);
   };
 
-  const handleOnMove = (e) => {
-    if (mouseDownAt.current === 0) return;
-
-    const mouseDelta = parseFloat(mouseDownAt.current) - e.clientX,
-      maxDelta = window.innerWidth / 2;
-
-    const result = (mouseDelta / maxDelta) * -100,
-      nextPercentageUnconstrained = parseFloat(prevPercentage.current) + result,
-      nextPercentage = Math.max(Math.min(nextPercentageUnconstrained, 0), -100);
-
-    percentage.current = nextPercentage;
-
-    track.animate(
-      {
-        transform: `translate(${nextPercentage}%, -50%)`,
-      },
-      { duration: 1200, fill: "forwards" }
-    );
-
-    for (const image of track.getElementsByClassName("image")) {
-      image.animate(
-        {
-          objectPosition: `${100 + nextPercentage}% center`,
-        },
-        { duration: 1200, fill: "forwards" }
-      );
-    }
+  const goTo = (index) => {
+    clearTimeout(snapTimer.current);
+    state.current.target = clamp(index, 0, pictures.length - 1) * state.current.step;
   };
 
-  const handleMouseOver = (desc, year) => {
-    const formatedDesc = (
-      <div>
-        {desc}
-        <span className="imageDescriptionSeparator"> | </span>
-        {year}
-        <div className="imageDescriptionInfoOpen">
-          {t("gallery.doubleClickToExpend")}
-        </div>
-      </div>
-    );
-    setImageDesc(formatedDesc);
+  useLayoutEffect(() => {
+    cardsRef.current = cardsRef.current.slice(0, pictures.length);
+    measure();
+    snap();
+  }, [pictures.length]);
+
+  useEffect(() => {
+    let raf;
+    const tick = () => {
+      const s = state.current;
+      s.current += (s.target - s.current) * 0.085;
+      if (Math.abs(s.target - s.current) < 0.05) s.current = s.target;
+      if (trackRef.current) {
+        trackRef.current.style.transform = `translate3d(${-s.current}px,0,0)`;
+      }
+      const progress = s.current / s.step;
+      cardsRef.current.forEach((card, i) => {
+        if (!card) return;
+        const d = clamp(i - progress, -3, 3); // distance from centre, in cards
+        const ad = Math.abs(d);
+        card.style.setProperty("--d", d.toFixed(3));
+        card.style.setProperty("--ad", ad.toFixed(3));
+        const f = Math.min(ad, 1);
+        card.style.setProperty(
+          "--filter",
+          `grayscale(${(f * 100).toFixed(1)}%) brightness(${(1 - f * 0.4).toFixed(3)})`
+        );
+      });
+      const nearest = clamp(Math.round(progress), 0, cardsRef.current.length - 1);
+      if (nearest !== activeRef.current) {
+        activeRef.current = nearest;
+        setActive(nearest);
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+
+    const onResize = () => measure();
+    window.addEventListener("resize", onResize);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", onResize);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (showOverlay) return;
+    const onWheel = (e) => {
+      e.preventDefault();
+      const s = state.current;
+      const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      s.target = clamp(s.target + delta * 1.1, 0, s.max);
+      clearTimeout(snapTimer.current);
+      snapTimer.current = setTimeout(snap, 180);
+    };
+    const onKey = (e) => {
+      if (pageStore.showPinInput) return;
+      if (e.key === "ArrowRight") goTo(activeRef.current + 1);
+      if (e.key === "ArrowLeft") goTo(activeRef.current - 1);
+      if (e.key === "Enter") open(activeRef.current);
+    };
+    window.addEventListener("wheel", onWheel, { passive: false });
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("wheel", onWheel);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [showOverlay, pictures.length]);
+
+  const onPointerDown = (e) => {
+    if (e.button !== 0) return;
+    drag.current = { down: true, x: e.clientX, start: state.current.target, moved: 0 };
+    clearTimeout(snapTimer.current);
+  };
+  const onPointerMove = (e) => {
+    const g = drag.current;
+    if (!g.down) return;
+    const dx = e.clientX - g.x;
+    g.moved = Math.max(g.moved, Math.abs(dx));
+    if (g.moved > 4) document.body.classList.add("is-dragging");
+    state.current.target = clamp(g.start - dx * 1.6, -80, state.current.max + 80);
+  };
+  const onPointerUp = () => {
+    if (!drag.current.down) return;
+    drag.current.down = false;
+    document.body.classList.remove("is-dragging");
+    snap();
   };
 
-  window.onmousedown = (e) => handleOnDown(e);
-  window.onmouseup = (e) => handleOnUp(e);
-  window.onmousemove = (e) => handleOnMove(e);
-
-  const handleMouseLeave = () => {
-    setImageDesc(null);
-  };
-
-  const handleDoubleClick = async (pictureId) => {
-    await pictureStore.setSelectedPicture(pictureId);
+  const open = (index) => {
+    const picture = pictures[index];
+    if (!picture) return;
+    pictureStore.setSelectedPicture(picture.id);
     setShowOverlay(true);
   };
 
-  const handleOnScroll = (e) => {
-    //TODO
-    //console.log(e.deltaX);
+  const onCardClick = (index) => {
+    if (drag.current.moved > 4) return;
+    if (index === activeRef.current) open(index);
+    else goTo(index);
   };
 
-  useEffect(() => {
-    document.addEventListener("wheel", handleOnScroll);
-    return () => {
-      document.removeEventListener("wheel", handleOnScroll);
-    };
-  }, [handleOnScroll]);
-
-  const picturesFormatted = pictureStore.pictures.map((picture) => {
-    const { loading, image, error } = useImage(
-      picture.name,
-      "img/thumbs",
-      picture.imgtype
-    );
-
-    return (
-      <div
-        className="imageContainer"
-        onMouseOver={() => handleMouseOver(picture.desc, picture.year)}
-        onMouseLeave={handleMouseLeave}
-        onDoubleClick={() => handleDoubleClick(picture.id)}
-      >
-        <div
-          className={`imageOver ${
-            !pageStore.showSensiblePictures &&
-            picture.explicit &&
-            "imageSensible"
-          }`}
-        ></div>
-        {loading ? (
-          <Spin
-            indicator={<LoadingOutlined spin />}
-            size="large"
-            className="imageLoading"
-          />
-        ) : error ? (
-          <div className="imageError">
-            <FrownOutlined />
-            <div className="textError">Error when loading image</div>
-          </div>
-        ) : (
-          <img
-            className={`image ${
-              !pageStore.showSensiblePictures &&
-              picture.explicit &&
-              "imageSensible"
-            }`}
-            src={image}
-            draggable="false"
-          />
-        )}
-      </div>
-    );
-  });
+  const current = pictures[active] || pictures[0];
 
   return (
-    <>
-      <div className="gallery__container" id="image-container">
-        <div className="gallery__title">
-          <Title />
+    <div
+      className="noir"
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerLeave={onPointerUp}
+    >
+      <div className="noir__grain" aria-hidden="true" />
+      <Header />
+
+      <div className="noir__ghost" aria-hidden="true">
+        <span key={current && current.id}>{current && current.desc}</span>
+      </div>
+
+      <div className="noir__stage">
+        <div className="noir__track" ref={trackRef}>
+          {pictures.map((picture, i) => (
+            <div
+              key={picture.id}
+              ref={(el) => (cardsRef.current[i] = el)}
+              className={`noir__card ${i === active ? "is-active" : ""}`}
+              onClick={() => onCardClick(i)}
+            >
+              <div className="noir__cardInner">
+                <img src={thumbUrl(picture)} alt={picture.desc} draggable="false" />
+                <div className="noir__sheen" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <footer className="noir__footer">
+        <div className="noir__counter">
+          <span className="noir__counterNow">{pad(active + 1)}</span>
+          <span className="noir__counterTotal">/ {pad(pictures.length)}</span>
         </div>
 
-        <div id="image-track">{picturesFormatted}</div>
-      </div>
-      {pageStore.showPinInput && <PinInput />}
-      {showOverlay && <Overlay setShowOverlay={setShowOverlay} />}
-      {imageDesc ? (
-        <div className="gallery__imageDescription">{imageDesc}</div>
-      ) : (
-        <div className="gallery__imageDescription">
-          <div className="imageDescriptionInfoOpen">← drag & drop →</div>
+        <div className="noir__meta">
+          <div className="noir__metaTitle">{current && current.desc}</div>
+          <div className="noir__metaYear">
+            {current && current.year}
+            <span className="noir__metaSep" />
+            <button className="noir__open" onClick={() => open(active)}>
+              {t("gallery.open")}
+            </button>
+          </div>
         </div>
-      )}
-    </>
+
+        <div className="noir__progress">
+          <div
+            className="noir__progressBar"
+            style={{
+              transform: `scaleX(${pictures.length > 1 ? active / (pictures.length - 1) : 1})`,
+            }}
+          />
+          <div className="noir__hint">{t("gallery.drag")}</div>
+        </div>
+
+        <QuietToggle />
+      </footer>
+
+      {showOverlay && <Overlay setShowOverlay={setShowOverlay} />}
+    </div>
   );
 });
