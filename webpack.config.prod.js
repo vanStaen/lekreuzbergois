@@ -13,6 +13,11 @@ module.exports = {
   output: {
     path: path.resolve(__dirname, "build"),
     publicPath: "./",
+    // Content hash in the app bundle's name, so browsers and the GitHub Pages
+    // CDN fetch the new code after each deploy instead of a cached index.js.
+    // sw.js keeps a fixed name, as a service worker must.
+    filename: (pathData) =>
+      pathData.chunk.name === "sw" ? "[name].js" : "[name].[contenthash].js",
   },
   plugins: [
     new HtmlWebpackPlugin({
