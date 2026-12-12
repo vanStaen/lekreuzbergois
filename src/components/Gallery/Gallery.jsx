@@ -14,43 +14,55 @@ import "./Gallery.less";
 const pad = (n) => String(n).padStart(2, "0");
 const clamp = (v, min, max) => Math.min(Math.max(v, min), max);
 
-// Where each picture hangs in the corridor (repeats): offsets in vw / vh.
-const LAYOUT = [
-  { x: -6, y: 0 },
-  { x: 24, y: -7 },
-  { x: -22, y: 6 },
-  { x: 18, y: 8 },
-  { x: -26, y: -6 },
-  { x: 22, y: 4 },
-  { x: -14, y: -8 },
-];
-// The camera only partly re-centres on the picture in front, so the front
-// picture sits a little off-centre and the corridor stays visible beside it.
-const FOLLOW = 0.6;
-const GAP = 1150; // px of depth between two pictures
-const AHEAD = 6; // pictures visible down the corridor
+const DOLLY = 320; // px the viewer steps back while walking between pictures
+const EYE = 0.44; // eye line, as a fraction of the viewport height
 
-// A corridor: pictures hang one behind the other in depth, each in its
-// original proportions and parallel to the screen. Scrolling moves the
-// camera forward (and glides it sideways to face the next picture); the
-// cursor moves the viewpoint, so depth reads as parallax, never as skew.
+// Hang the pictures on one wall: each fits a box at its own proportions,
+// centred on the eye line, with room for a label and generous spacing.
+const hang = (pictures, vw, vh) => {
+  const boxW = vw * 0.34;
+  const boxH = vh * 0.5;
+  const gap = Math.max(vw * 0.26, 360);
+  let x = 0;
+  return pictures.map((picture, i) => {
+    const [w, h] = thumbSize(picture);
+    const r = w / h;
+    const H = Math.min(boxH, boxW / r);
+    const W = H * r;
+    if (i > 0) x += W / 2;
+    const piece = { W, H, cx: x };
+    x += W / 2 + gap;
+    return piece;
+  });
+};
+
+// A gallery hall: the pictures hang on a long wall, each lit from above
+// with a small label beside it, and the viewer walks along the wall from
+// one picture to the next (stepping back a little on the way). The wall and
+// the pictures stay parallel to the screen, so nothing is ever distorted;
+// the cursor moves the viewpoint, which makes lamps, frames and the floor
+// shift in real parallax.
 export const Gallery = observer(() => {
   const { t } = useTranslation();
   const [active, setActive] = useState(0);
   const [showOverlay, setShowOverlay] = useState(false);
+  const [viewport, setViewport] = useState([window.innerWidth, window.innerHeight]);
 
   const pictures = pictureStore.getVisiblePictures();
-  const worldRef = useRef(null);
-  const itemsRef = useRef([]);
+  const layout = hang(pictures, viewport[0], viewport[1]);
+  const wallEnd = layout.length ? layout[layout.length - 1].cx : 0;
+
+  const hallRef = useRef(null);
+  const piecesRef = useRef([]);
+  const layoutRef = useRef(layout);
+  layoutRef.current = layout;
   const cam = useRef({ target: 0, current: 0 });
-  const drag = useRef({ down: false, x: 0, y: 0, start: 0, moved: 0 });
+  const drag = useRef({ down: false, x: 0, start: 0, moved: 0 });
   const snapTimer = useRef(null);
   const activeRef = useRef(0);
   const activeIdRef = useRef(null);
-  const countRef = useRef(pictures.length);
-  countRef.current = pictures.length;
 
-  const maxIndex = () => Math.max(countRef.current - 1, 0);
+  const maxIndex = () => Math.max(layoutRef.current.length - 1, 0);
   // dir: direction of the last wheel movement, so that even a single small
   // wheel notch commits to the next / previous picture instead of bouncing back
   const snap = (dir = 0) => {
@@ -63,9 +75,15 @@ export const Gallery = observer(() => {
     cam.current.target = clamp(index, 0, maxIndex());
   };
 
+  useEffect(() => {
+    const onResize = () => setViewport([window.innerWidth, window.innerHeight]);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
   useLayoutEffect(() => {
-    itemsRef.current = itemsRef.current.slice(0, pictures.length);
-    // keep the picture in front when the list changes
+    piecesRef.current = piecesRef.current.slice(0, pictures.length);
+    // keep standing in front of the same picture when the list changes
     const index = pictures.findIndex((p) => p.id === activeIdRef.current);
     const c = cam.current;
     c.target = c.current = index >= 0 ? index : clamp(Math.round(c.target), 0, maxIndex());
@@ -75,36 +93,34 @@ export const Gallery = observer(() => {
     let raf;
     const tick = () => {
       const c = cam.current;
-      c.current += (c.target - c.current) * 0.075;
+      c.current += (c.target - c.current) * 0.06;
       if (Math.abs(c.target - c.current) < 0.0005) c.current = c.target;
-      const p = c.current;
+      const p = clamp(c.current, 0, maxIndex());
+      const L = layoutRef.current;
 
-      // glide sideways between the two pictures we are travelling between
-      const i0 = Math.floor(p);
-      const k = p - i0;
-      const a = LAYOUT[i0 % LAYOUT.length];
-      const b = LAYOUT[(i0 + 1) % LAYOUT.length];
-      const ease = k * k * (3 - 2 * k);
-      const camX = (a.x + (b.x - a.x) * ease) * FOLLOW;
-      const camY = (a.y + (b.y - a.y) * ease) * FOLLOW;
-      if (worldRef.current) {
-        worldRef.current.style.transform = `translate3d(${-camX}vw, ${-camY}vh, ${(
-          p * GAP
-        ).toFixed(1)}px)`;
+      if (L.length) {
+        const i0 = Math.min(Math.floor(p), L.length - 1);
+        const i1 = Math.min(i0 + 1, L.length - 1);
+        const k = p - i0;
+        const ease = k * k * (3 - 2 * k);
+        const camX = L[i0].cx + (L[i1].cx - L[i0].cx) * ease;
+        // step back from the wall mid-walk, come close again on arrival
+        const overshoot = c.current - p; // rubber band at both ends
+        const camZ = -DOLLY * Math.sin(Math.PI * k) - Math.abs(overshoot) * 200;
+        if (hallRef.current) {
+          hallRef.current.style.transform = `translate3d(${(-camX + overshoot * -160).toFixed(
+            1
+          )}px, 0, ${camZ.toFixed(1)}px)`;
+        }
       }
 
-      itemsRef.current.forEach((item, i) => {
-        if (!item) return;
-        const d = i - p; // > 0: further down the corridor, < 0: behind us
-        let opacity;
-        if (d < 0) opacity = clamp(1 + d * 2.2, 0, 1); // fade as we pass it
-        else opacity = clamp(1 - (d - 1) * (1 / AHEAD), 0, 1);
-        const f = clamp(Math.abs(d), 0, 1);
-        item.style.opacity = opacity.toFixed(3);
-        item.style.visibility = opacity < 0.01 ? "hidden" : "visible";
-        item.style.setProperty(
+      piecesRef.current.forEach((piece, i) => {
+        if (!piece) return;
+        const f = clamp(Math.abs(i - p), 0, 1);
+        piece.style.setProperty("--lit", (1 - f).toFixed(3));
+        piece.style.setProperty(
           "--filter",
-          `grayscale(${(f * 100).toFixed(1)}%) brightness(${(1 - f * 0.5).toFixed(3)})`
+          `grayscale(${(f * 100).toFixed(1)}%) brightness(${(1 - f * 0.55).toFixed(3)})`
         );
       });
 
@@ -147,17 +163,17 @@ export const Gallery = observer(() => {
 
   const onPointerDown = (e) => {
     if (e.button !== 0) return;
-    drag.current = { down: true, x: e.clientX, y: e.clientY, start: cam.current.target, moved: 0 };
+    drag.current = { down: true, x: e.clientX, start: cam.current.target, moved: 0 };
     clearTimeout(snapTimer.current);
   };
   const onPointerMove = (e) => {
     const g = drag.current;
     if (!g.down) return;
-    // drag up or left to walk forward
-    const delta = g.x - e.clientX + (g.y - e.clientY);
+    // drag the wall: pull it left to walk right
+    const delta = g.x - e.clientX;
     g.moved = Math.max(g.moved, Math.abs(delta));
     if (g.moved > 4) document.body.classList.add("is-dragging");
-    cam.current.target = clamp(g.start + delta / 300, -0.3, maxIndex() + 0.3);
+    cam.current.target = clamp(g.start + delta / 380, -0.3, maxIndex() + 0.3);
   };
   const onPointerUp = () => {
     if (!drag.current.down) return;
@@ -173,7 +189,7 @@ export const Gallery = observer(() => {
     setShowOverlay(true);
   };
 
-  const onItemClick = (index) => {
+  const onPieceClick = (index) => {
     if (drag.current.moved > 4) return;
     if (index === activeRef.current) open(index);
     else goTo(index);
@@ -192,29 +208,36 @@ export const Gallery = observer(() => {
       <div className="noir__grain" aria-hidden="true" />
       <Header />
 
-      <div className="noir__ghost" aria-hidden="true">
-        <span key={current && current.id}>{current && current.desc}</span>
-      </div>
+      <div className="hall" ref={hallRef} style={{ top: `${EYE * 100}%` }}>
+        <div
+          className="hall__wall"
+          style={{ left: -viewport[0] * 1.2, width: wallEnd + viewport[0] * 2.4 }}
+        />
+        <div
+          className="hall__floor"
+          style={{ left: -viewport[0] * 1.2, width: wallEnd + viewport[0] * 2.4 }}
+        />
 
-      <div className="noir__world" ref={worldRef}>
         {pictures.map((picture, i) => {
-          const { x, y } = LAYOUT[i % LAYOUT.length];
-          const [w, h] = thumbSize(picture);
+          const { W, H, cx } = layout[i];
           return (
             <div
               key={picture.id}
-              ref={(el) => (itemsRef.current[i] = el)}
-              className={`noir__item ${i === active ? "is-active" : ""}`}
-              style={{
-                // fit inside a 38vw x 58vh box, keeping the original ratio
-                width: `min(38vw, ${((58 * w) / h).toFixed(2)}vh)`,
-                aspectRatio: `${w} / ${h}`,
-                transform: `translate3d(calc(-50% + ${x}vw), calc(-50% + ${y}vh), ${-i * GAP}px)`,
-              }}
-              onClick={() => onItemClick(i)}
+              ref={(el) => (piecesRef.current[i] = el)}
+              className={`hall__piece ${i === active ? "is-active" : ""}`}
+              style={{ left: cx - W / 2, top: -H / 2, width: W, height: H }}
             >
-              <img src={thumbUrl(picture)} alt={picture.desc} draggable="false" />
-              <div className="noir__sheen" />
+              <div className="hall__glow" />
+              <div className="hall__lamp" />
+              <div className="hall__frame" onClick={() => onPieceClick(i)}>
+                <img src={thumbUrl(picture)} alt={picture.desc} draggable="false" />
+                <div className="noir__sheen" />
+              </div>
+              <div className="hall__label">
+                <span className="hall__labelNum">N° {pad(i + 1)}</span>
+                <span className="hall__labelTitle">{picture.desc}</span>
+                <span className="hall__labelYear">{picture.year}</span>
+              </div>
             </div>
           );
         })}

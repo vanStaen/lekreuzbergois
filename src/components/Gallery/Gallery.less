@@ -9,10 +9,10 @@
   cursor: grab;
   user-select: none;
   touch-action: none;
-  perspective: 900px;
-  /* the viewpoint follows the cursor: parallax down the corridor, and since
-     every picture stays parallel to the screen, no distortion */
-  perspective-origin: calc(50% + var(--mx) * 26%) calc(46% + var(--my) * 22%);
+  perspective: 1000px;
+  /* the viewpoint follows the cursor: lamps, frames and floor shift in
+     parallax, while the wall and pictures stay parallel to the screen */
+  perspective-origin: calc(50% + var(--mx) * 16%) calc(44% + var(--my) * 14%);
   background: radial-gradient(
       ellipse 60% 55% at calc(50% + var(--mx) * 8%) calc(46% + var(--my) * 8%),
       #1c1916 0%,
@@ -42,43 +42,8 @@
   100% { transform: translate(0, 0); }
 }
 
-/* Giant outlined title of the centred picture, behind the cards */
-.noir__ghost {
+.hall {
   position: absolute;
-  left: 0;
-  right: 0;
-  top: 47%;
-  z-index: 0;
-  pointer-events: none;
-  text-align: center;
-  white-space: nowrap;
-  transform: translate3d(calc(var(--mx) * -38px), calc(-50% + var(--my) * -22px), -200px);
-
-  span {
-    display: inline-block;
-    font-family: var(--serif);
-    font-style: italic;
-    font-weight: 300;
-    font-size: 17vw;
-    line-height: 1;
-    letter-spacing: -0.02em;
-    color: transparent;
-    -webkit-text-stroke: 1px rgba(236, 230, 220, 0.13);
-    animation: noirGhost 1.1s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-  }
-}
-
-@keyframes noirGhost {
-  from {
-    opacity: 0;
-    letter-spacing: 0.06em;
-    filter: blur(6px);
-  }
-}
-
-.noir__world {
-  position: absolute;
-  top: 46%;
   left: 50%;
   width: 0;
   height: 0;
@@ -88,21 +53,100 @@
   will-change: transform;
 }
 
-.noir__item {
+/* the wall: warm dark plaster, darker toward the ceiling */
+.hall__wall {
   position: absolute;
-  left: 0;
-  top: 0;
+  top: -220vh;
+  height: calc(220vh + 36vh);
+  background: url("../../img/graphics/noise.png") 0 0 / 300px,
+    linear-gradient(180deg, #060504 0%, #060504 45%, #13100d 72%, #1b1713 92%, #15120f 100%);
+  background-blend-mode: soft-light, normal;
+  box-shadow: inset 0 -14px 0 #0b0908; /* skirting board */
+}
+
+/* the floor: polished dark boards running toward the viewer */
+.hall__floor {
+  position: absolute;
+  top: 36vh;
+  height: 900px;
+  transform-origin: top;
+  transform: rotateX(90deg);
+  background: repeating-linear-gradient(
+      90deg,
+      transparent 0 238px,
+      rgba(236, 230, 220, 0.035) 238px 240px
+    ),
+    linear-gradient(180deg, #110e0c 0%, #090807 60%, #050404 100%);
+}
+
+.hall__piece {
+  --lit: 0;
+  position: absolute;
+  transform-style: preserve-3d;
+}
+
+/* pool of warm light from the picture lamp, on the wall */
+.hall__glow {
+  position: absolute;
+  left: -70%;
+  right: -70%;
+  top: -340px;
+  height: calc(100% + 40vh + 250px);
+  background: radial-gradient(
+    ellipse 50% 46% at 50% 30%,
+    rgba(255, 214, 168, 0.2) 0%,
+    rgba(255, 200, 150, 0.07) 45%,
+    transparent 75%
+  );
+  opacity: calc(0.12 + var(--lit) * 0.88);
+}
+
+/* brass picture lamp, standing off the wall */
+.hall__lamp {
+  position: absolute;
+  top: -58px;
+  left: 50%;
+  width: min(46%, 220px);
+  height: 7px;
+  margin-left: max(-23%, -110px);
+  border-radius: 4px;
+  background: linear-gradient(180deg, #5b4c3a, #2a221a);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.6),
+    0 6px 18px rgba(255, 210, 160, calc(var(--lit) * 0.45));
+  transform: translateZ(44px);
+
+  &::after {
+    /* the arm back to the wall */
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 3px;
+    width: 2px;
+    height: 46px;
+    background: #241d16;
+    transform-origin: top;
+    transform: rotateX(90deg);
+  }
+}
+
+.hall__frame {
+  position: absolute;
+  inset: 0;
   background: #161412;
   filter: var(--filter, none);
-  box-shadow: calc(var(--mx) * -34px) calc(40px + var(--my) * -26px) 80px -30px
-    rgba(0, 0, 0, 0.95);
+  transform: translateZ(16px);
+  /* thin black frame, a hairline, and a shadow cast on the wall away from
+     the cursor */
+  box-shadow: 0 0 0 8px #0a0807, 0 0 0 9px rgba(236, 230, 220, 0.07),
+    calc(var(--mx) * -30px + 6px) calc(36px + var(--my) * -22px) 60px -14px rgba(0, 0, 0, 0.9);
   cursor: pointer;
   pointer-events: auto;
+  transition: transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
 
   img {
     display: block;
     width: 100%;
-    height: 100%; /* box already has the picture's own ratio */
+    height: 100%; /* the box already has the picture's own ratio */
     pointer-events: none;
   }
 
@@ -112,16 +156,51 @@
     pointer-events: none;
     background: radial-gradient(
       circle at var(--px) var(--py),
-      rgba(255, 240, 225, 0.16) 0%,
+      rgba(255, 240, 225, 0.14) 0%,
       transparent 55%
     );
     mix-blend-mode: soft-light;
-    opacity: 0;
-    transition: opacity 0.6s ease;
+    opacity: calc(var(--lit) * 1);
   }
+}
 
-  &.is-active .noir__sheen {
-    opacity: 1;
+.hall__piece.is-active .hall__frame:hover {
+  transform: translateZ(40px);
+}
+
+/* museum label */
+.hall__label {
+  position: absolute;
+  left: calc(100% + 44px);
+  bottom: 4px;
+  width: 190px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  background: rgba(236, 230, 220, calc(0.025 + var(--lit) * 0.035));
+  border-left: 1px solid rgba(236, 230, 220, 0.18);
+  transform: translateZ(3px);
+  opacity: calc(0.35 + var(--lit) * 0.65);
+
+  .hall__labelNum {
+    font-size: 9px;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+  }
+  .hall__labelTitle {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 16px;
+    line-height: 1.15;
+    color: var(--ink);
+    overflow-wrap: break-word;
+  }
+  .hall__labelYear {
+    font-size: 9px;
+    letter-spacing: 0.3em;
+    color: var(--ink-soft);
   }
 }
 
