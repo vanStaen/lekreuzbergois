@@ -65,9 +65,16 @@ export const Gallery = observer(() => {
     }
   };
 
-  const snap = () => {
+  // dir: direction of the last wheel movement, so that even a single small
+  // wheel notch commits to the next / previous picture instead of bouncing back
+  const snap = (dir = 0) => {
     const s = state.current;
-    s.target = s.centres[nearestIndex(s.target)] || 0;
+    let index = nearestIndex(s.target);
+    const c = s.centres;
+    if (dir > 0 && c[index] < s.target - 2) index += 1;
+    if (dir < 0 && c[index] > s.target + 2) index -= 1;
+    index = clamp(index, 0, c.length - 1);
+    s.target = c[index] || 0;
   };
 
   const goTo = (index) => {
@@ -140,12 +147,13 @@ export const Gallery = observer(() => {
       const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
       s.target = clamp(s.target + delta * 1.1, min, max);
       clearTimeout(snapTimer.current);
-      snapTimer.current = setTimeout(snap, 180);
+      snapTimer.current = setTimeout(() => snap(Math.sign(delta)), 160);
     };
     const onKey = (e) => {
       if (pageStore.showPinInput) return;
-      if (e.key === "ArrowRight") goTo(activeRef.current + 1);
-      if (e.key === "ArrowLeft") goTo(activeRef.current - 1);
+      const at = nearestIndex(state.current.target);
+      if (e.key === "ArrowRight") goTo(at + 1);
+      if (e.key === "ArrowLeft") goTo(at - 1);
       if (e.key === "Enter") open(activeRef.current);
     };
     window.addEventListener("wheel", onWheel, { passive: false });
