@@ -73,8 +73,8 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    transform-style: preserve-3d;
-    transform: rotateY(calc(var(--mx) * 5deg)) rotateX(calc(var(--my) * -4deg));
+    /* parallax drift only: no rotation, so the picture is never distorted */
+    transform: translate3d(calc(var(--mx) * -12px), calc(var(--my) * -8px), 0);
   }
 
   .lightbox__frame {
@@ -90,7 +90,7 @@
     display: block;
     max-width: 64vw;
     max-height: 76vh;
-    box-shadow: 0 60px 120px -40px rgba(0, 0, 0, 1);
+    box-shadow: calc(var(--mx) * -30px) calc(50px + var(--my) * -24px) 110px -40px rgba(0, 0, 0, 1);
     opacity: 0;
     transform: scale(0.97);
     transition: opacity 0.8s ease, transform 1s cubic-bezier(0.2, 0.7, 0.2, 1);
@@ -118,7 +118,6 @@
     letter-spacing: 0.3em;
     text-transform: uppercase;
     color: var(--ink-soft);
-    transform: translateZ(30px);
 
     i {
       font-style: normal;
