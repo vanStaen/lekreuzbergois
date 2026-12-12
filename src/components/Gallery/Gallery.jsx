@@ -211,10 +211,6 @@ export const Gallery = observer(() => {
       <div className="noir__grain" aria-hidden="true" />
       <Header />
 
-      <div className="noir__ghost" aria-hidden="true">
-        <span key={current && current.id}>{current && current.desc}</span>
-      </div>
-
       <div className="noir__stage">
         <div className="noir__track" ref={trackRef}>
           {pictures.map((picture, i) => (

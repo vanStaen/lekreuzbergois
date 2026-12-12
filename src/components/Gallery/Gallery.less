@@ -41,40 +41,6 @@
   100% { transform: translate(0, 0); }
 }
 
-/* Giant outlined title of the centred picture, behind the cards */
-.noir__ghost {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 47%;
-  z-index: 0;
-  pointer-events: none;
-  text-align: center;
-  white-space: nowrap;
-  transform: translate3d(calc(var(--mx) * -38px), calc(-50% + var(--my) * -22px), -200px);
-
-  span {
-    display: inline-block;
-    font-family: var(--serif);
-    font-style: italic;
-    font-weight: 300;
-    font-size: 17vw;
-    line-height: 1;
-    letter-spacing: -0.02em;
-    color: transparent;
-    -webkit-text-stroke: 1px rgba(236, 230, 220, 0.13);
-    animation: noirGhost 1.1s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-  }
-}
-
-@keyframes noirGhost {
-  from {
-    opacity: 0;
-    letter-spacing: 0.06em;
-    filter: blur(6px);
-  }
-}
-
 .noir__stage {
   position: absolute;
   inset: 0;
