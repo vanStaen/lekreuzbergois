@@ -8,6 +8,7 @@ import { thumbUrl, thumbSize } from "../../helpers/images";
 import { Overlay } from "../Overlay/Overlay";
 import { Header } from "../Header/Header";
 import { QuietToggle } from "../QuietToggle/QuietToggle";
+import { SwipeHint } from "../SwipeHint/SwipeHint";
 import { isMobileOrTabletCheck } from "../../helpers/checkMobileTablet";
 
 import "./Gallery.less";
@@ -17,6 +18,26 @@ const clamp = (v, min, max) => Math.min(Math.max(v, min), max);
 
 // a horizontal swipe longer than this (px) moves to the next / previous picture
 const SWIPE_THRESHOLD = 30;
+
+// once a visitor has swiped successfully, the swipe hint never shows again
+const SWIPE_HINT_DELAY = 5000;
+const SWIPE_HINT_KEY = "lekreuzbergois.swipeHintDone";
+
+const readSwipeHintDone = () => {
+  try {
+    return window.localStorage.getItem(SWIPE_HINT_KEY) === "1";
+  } catch (e) {
+    return false;
+  }
+};
+
+const storeSwipeHintDone = () => {
+  try {
+    window.localStorage.setItem(SWIPE_HINT_KEY, "1");
+  } catch (e) {
+    // storage unavailable (private mode): hint just stays hidden this visit
+  }
+};
 
 const isTouchDevice = () =>
   isMobileOrTabletCheck() ||
@@ -38,6 +59,9 @@ export const Gallery = observer(() => {
   const state = useRef({ target: 0, current: 0, centres: [], avg: 1 });
   const drag = useRef({ down: false, x: 0, dx: 0, start: 0, startIndex: 0, moved: 0, touch: false });
   const [isTouch] = useState(isTouchDevice);
+  const [swipeHintDone, setSwipeHintDone] = useState(readSwipeHintDone);
+  const [showSwipeHint, setShowSwipeHint] = useState(false);
+  const [lastActivity, setLastActivity] = useState(0);
   const snapTimer = useRef(null);
   const activeRef = useRef(0);
   const activeIdRef = useRef(null);
@@ -173,7 +197,19 @@ export const Gallery = observer(() => {
     };
   }, [showOverlay, pictures.length]);
 
+  // show the swipe hint after a few seconds without any touch;
+  // any interaction hides it and restarts the countdown
+  useEffect(() => {
+    if (!isTouch || swipeHintDone || showOverlay) return;
+    const timer = setTimeout(() => setShowSwipeHint(true), SWIPE_HINT_DELAY);
+    return () => clearTimeout(timer);
+  }, [isTouch, swipeHintDone, showOverlay, lastActivity]);
+
   const onPointerDown = (e) => {
+    if (isTouch && !swipeHintDone) {
+      setShowSwipeHint(false);
+      setLastActivity(Date.now());
+    }
     if (e.button !== 0) return;
     const start = state.current.target;
     drag.current = {
@@ -207,6 +243,11 @@ export const Gallery = observer(() => {
     // swipe: a short flick left / right commits to the next / previous picture
     if (g.touch && Math.abs(g.dx) > SWIPE_THRESHOLD) {
       goTo(g.startIndex + (g.dx < 0 ? 1 : -1));
+      if (!swipeHintDone) {
+        storeSwipeHintDone();
+        setSwipeHintDone(true);
+        setShowSwipeHint(false);
+      }
     } else {
       snap();
     }
@@ -271,6 +312,8 @@ export const Gallery = observer(() => {
           ))}
         </div>
       </div>
+
+      {isTouch && !swipeHintDone && <SwipeHint visible={showSwipeHint && !showOverlay} />}
 
       <footer className="noir__footer">
         <div className="noir__counter">
