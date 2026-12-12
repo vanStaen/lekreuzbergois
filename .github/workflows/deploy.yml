@@ -31,4 +31,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
       # Builds into ./build and pushes it to the gh-pages branch
-      - run: npm run deploy
+      - name: Deploy
+        run: npm run deploy -- -r "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
