@@ -10,7 +10,8 @@
         "next": "next",
         "copyLink": "copy link",
         "copied": "copied",
-        "photographs": "Photographs"
+        "photographs": "Photographs",
+        "scroll": "scroll ↓"
     },
     "pin": {
         "nope": "Nope, Thanks",

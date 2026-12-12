@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { pageStore } from "../../store/pageStore";
 import { pictureStore } from "../../store/pictureStore";
-import { thumbUrl } from "../../helpers/images";
+import { thumbUrl, thumbSize } from "../../helpers/images";
 import { Overlay } from "../Overlay/Overlay";
 import { Header } from "../Header/Header";
 import { QuietToggle } from "../QuietToggle/QuietToggle";
@@ -14,130 +14,99 @@ import "./Gallery.less";
 const pad = (n) => String(n).padStart(2, "0");
 const clamp = (v, min, max) => Math.min(Math.max(v, min), max);
 
-// Horizontal film strip. Scroll position is eased in a rAF loop; every card
-// is rotated / pushed back in 3D according to its distance from the centre,
-// and the whole stage leans toward the cursor (via --mx / --my).
+// Depth / horizontal offset rhythm of the column (repeats).
+const RHYTHM = [
+  { x: -11, z: 0 },
+  { x: 12, z: -260 },
+  { x: -4, z: -120 },
+  { x: 9, z: -40 },
+  { x: -13, z: -200 },
+];
+const PERSPECTIVE = 1200;
+
+// A vertical column of pictures in their original proportions. Each one sits
+// at its own depth in a scrolling 3D space (scaled back to its true size), so
+// scrolling and moving the cursor produce parallax between them — but every
+// picture stays parallel to the screen and is never distorted.
 export const Gallery = observer(() => {
   const { t } = useTranslation();
   const [active, setActive] = useState(0);
+  const [progress, setProgress] = useState(0);
   const [showOverlay, setShowOverlay] = useState(false);
 
   const pictures = pictureStore.getVisiblePictures();
-  const trackRef = useRef(null);
-  const cardsRef = useRef([]);
-  const state = useRef({ target: 0, current: 0, step: 1, max: 0 });
-  const drag = useRef({ down: false, x: 0, start: 0, moved: 0 });
-  const snapTimer = useRef(null);
+  const scrollRef = useRef(null);
+  const itemsRef = useRef([]);
   const activeRef = useRef(0);
+  const activeIdRef = useRef(null);
 
-  const measure = () => {
-    const first = cardsRef.current[0];
-    const second = cardsRef.current[1];
-    if (!first) return;
-    const step = second ? second.offsetLeft - first.offsetLeft : first.offsetWidth;
-    state.current.step = step;
-    state.current.max = step * (pictures.length - 1);
-    state.current.target = clamp(state.current.target, 0, state.current.max);
-  };
-
-  const snap = () => {
-    const s = state.current;
-    s.target = clamp(Math.round(s.target / s.step) * s.step, 0, s.max);
-  };
-
-  const goTo = (index) => {
-    clearTimeout(snapTimer.current);
-    state.current.target = clamp(index, 0, pictures.length - 1) * state.current.step;
+  const scrollToIndex = (index, behavior = "smooth") => {
+    const el = itemsRef.current[clamp(index, 0, pictures.length - 1)];
+    el && el.scrollIntoView({ block: "center", behavior });
   };
 
   useLayoutEffect(() => {
-    cardsRef.current = cardsRef.current.slice(0, pictures.length);
-    measure();
-    snap();
+    itemsRef.current = itemsRef.current.slice(0, pictures.length);
+    // keep the picture that was in focus when the list changes
+    const index = pictures.findIndex((p) => p.id === activeIdRef.current);
+    if (index >= 0) scrollToIndex(index, "auto");
   }, [pictures.length]);
 
   useEffect(() => {
     let raf;
     const tick = () => {
-      const s = state.current;
-      s.current += (s.target - s.current) * 0.085;
-      if (Math.abs(s.target - s.current) < 0.05) s.current = s.target;
-      if (trackRef.current) {
-        trackRef.current.style.transform = `translate3d(${-s.current}px,0,0)`;
-      }
-      const progress = s.current / s.step;
-      cardsRef.current.forEach((card, i) => {
-        if (!card) return;
-        const d = clamp(i - progress, -3, 3); // distance from centre, in cards
-        const ad = Math.abs(d);
-        card.style.setProperty("--d", d.toFixed(3));
-        card.style.setProperty("--ad", ad.toFixed(3));
-        const f = Math.min(ad, 1);
-        card.style.setProperty(
-          "--filter",
-          `grayscale(${(f * 100).toFixed(1)}%) brightness(${(1 - f * 0.4).toFixed(3)})`
-        );
-      });
-      const nearest = clamp(Math.round(progress), 0, cardsRef.current.length - 1);
-      if (nearest !== activeRef.current) {
-        activeRef.current = nearest;
-        setActive(nearest);
+      const scroller = scrollRef.current;
+      if (scroller) {
+        const mid = window.innerHeight / 2;
+        let best = 0;
+        let bestDist = Infinity;
+        itemsRef.current.forEach((item, i) => {
+          if (!item) return;
+          const r = item.getBoundingClientRect();
+          const dist = Math.abs(r.top + r.height / 2 - mid);
+          if (dist < bestDist) {
+            bestDist = dist;
+            best = i;
+          }
+          const f = clamp(dist / (window.innerHeight * 0.55), 0, 1);
+          item.style.setProperty(
+            "--filter",
+            `grayscale(${(f * 100).toFixed(1)}%) brightness(${(1 - f * 0.45).toFixed(3)})`
+          );
+        });
+        if (best !== activeRef.current) {
+          activeRef.current = best;
+          setActive(best);
+        }
+        const visible = pictureStore.getVisiblePictures();
+        if (visible[best]) activeIdRef.current = visible[best].id;
+        const max = scroller.scrollHeight - scroller.clientHeight;
+        const p = max > 0 ? scroller.scrollTop / max : 0;
+        setProgress((prev) => (Math.abs(prev - p) > 0.002 ? p : prev));
       }
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
-
-    const onResize = () => measure();
-    window.addEventListener("resize", onResize);
-    return () => {
-      cancelAnimationFrame(raf);
-      window.removeEventListener("resize", onResize);
-    };
+    return () => cancelAnimationFrame(raf);
   }, []);
 
   useEffect(() => {
     if (showOverlay) return;
-    const onWheel = (e) => {
-      e.preventDefault();
-      const s = state.current;
-      const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-      s.target = clamp(s.target + delta * 1.1, 0, s.max);
-      clearTimeout(snapTimer.current);
-      snapTimer.current = setTimeout(snap, 180);
-    };
     const onKey = (e) => {
       if (pageStore.showPinInput) return;
-      if (e.key === "ArrowRight") goTo(activeRef.current + 1);
-      if (e.key === "ArrowLeft") goTo(activeRef.current - 1);
+      if (e.key === "ArrowDown" || e.key === "ArrowRight") {
+        e.preventDefault();
+        scrollToIndex(activeRef.current + 1);
+      }
+      if (e.key === "ArrowUp" || e.key === "ArrowLeft") {
+        e.preventDefault();
+        scrollToIndex(activeRef.current - 1);
+      }
       if (e.key === "Enter") open(activeRef.current);
     };
-    window.addEventListener("wheel", onWheel, { passive: false });
     window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("wheel", onWheel);
-      window.removeEventListener("keydown", onKey);
-    };
+    return () => window.removeEventListener("keydown", onKey);
   }, [showOverlay, pictures.length]);
-
-  const onPointerDown = (e) => {
-    if (e.button !== 0) return;
-    drag.current = { down: true, x: e.clientX, start: state.current.target, moved: 0 };
-    clearTimeout(snapTimer.current);
-  };
-  const onPointerMove = (e) => {
-    const g = drag.current;
-    if (!g.down) return;
-    const dx = e.clientX - g.x;
-    g.moved = Math.max(g.moved, Math.abs(dx));
-    if (g.moved > 4) document.body.classList.add("is-dragging");
-    state.current.target = clamp(g.start - dx * 1.6, -80, state.current.max + 80);
-  };
-  const onPointerUp = () => {
-    if (!drag.current.down) return;
-    drag.current.down = false;
-    document.body.classList.remove("is-dragging");
-    snap();
-  };
 
   const open = (index) => {
     const picture = pictures[index];
@@ -146,22 +115,15 @@ export const Gallery = observer(() => {
     setShowOverlay(true);
   };
 
-  const onCardClick = (index) => {
-    if (drag.current.moved > 4) return;
+  const onItemClick = (index) => {
     if (index === activeRef.current) open(index);
-    else goTo(index);
+    else scrollToIndex(index);
   };
 
   const current = pictures[active] || pictures[0];
 
   return (
-    <div
-      className="noir"
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerUp}
-      onPointerLeave={onPointerUp}
-    >
+    <div className="noir">
       <div className="noir__grain" aria-hidden="true" />
       <Header />
 
@@ -169,21 +131,38 @@ export const Gallery = observer(() => {
         <span key={current && current.id}>{current && current.desc}</span>
       </div>
 
-      <div className="noir__stage">
-        <div className="noir__track" ref={trackRef}>
-          {pictures.map((picture, i) => (
-            <div
-              key={picture.id}
-              ref={(el) => (cardsRef.current[i] = el)}
-              className={`noir__card ${i === active ? "is-active" : ""}`}
-              onClick={() => onCardClick(i)}
-            >
-              <div className="noir__cardInner">
-                <img src={thumbUrl(picture)} alt={picture.desc} draggable="false" />
-                <div className="noir__sheen" />
-              </div>
-            </div>
-          ))}
+      <div className="noir__scroll" ref={scrollRef} style={{ perspective: `${PERSPECTIVE}px` }}>
+        <div className="noir__column">
+          {pictures.map((picture, i) => {
+            const { x, z } = RHYTHM[i % RHYTHM.length];
+            // scale back up so depth changes parallax, not apparent size
+            const scale = (PERSPECTIVE - z) / PERSPECTIVE;
+            return (
+              <figure
+                key={picture.id}
+                ref={(el) => (itemsRef.current[i] = el)}
+                className={`noir__item ${i === active ? "is-active" : ""} ${
+                  x < 0 ? "is-left" : "is-right"
+                }`}
+                style={{
+                  transform: `translate3d(${x}vw, 0, ${z}px) scale(${scale.toFixed(4)})`,
+                }}
+                onClick={() => onItemClick(i)}
+              >
+                <div className="noir__frame">
+                  <img
+                    src={thumbUrl(picture)}
+                    alt={picture.desc}
+                    width={thumbSize(picture)[0]}
+                    height={thumbSize(picture)[1]}
+                    draggable="false"
+                  />
+                  <div className="noir__sheen" />
+                </div>
+                <figcaption className="noir__num">{pad(i + 1)}</figcaption>
+              </figure>
+            );
+          })}
         </div>
       </div>
 
@@ -205,13 +184,8 @@ export const Gallery = observer(() => {
         </div>
 
         <div className="noir__progress">
-          <div
-            className="noir__progressBar"
-            style={{
-              transform: `scaleX(${pictures.length > 1 ? active / (pictures.length - 1) : 1})`,
-            }}
-          />
-          <div className="noir__hint">{t("gallery.drag")}</div>
+          <div className="noir__progressBar" style={{ transform: `scaleX(${progress})` }} />
+          <div className="noir__hint">{t("gallery.scroll")}</div>
         </div>
 
         <QuietToggle />
