@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 
+import { SUBTITLE_WORDS as WORDS } from "./subtitleWords";
 import "./Title.less";
 
-const WORDS = ["Boring", "Sexy", "Local", "Favorite", "French"];
 const INTERVAL_MS = 3000;
 const FLAP_MS = 70; // time per flap, like the clack of a station board
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
