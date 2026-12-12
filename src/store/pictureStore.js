@@ -168,14 +168,6 @@ export class PictureStore {
       explicit: false,
     },
     {
-      id: 16,
-      name: '016',
-      imgtype: 'jpg',
-      desc: 'Sweet Reflection',
-      year: 2021,
-      explicit: true,
-    },
-    {
       id: 21,
       name: '021',
       imgtype: 'jpg',
