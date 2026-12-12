@@ -8,11 +8,19 @@ import { thumbUrl, thumbSize } from "../../helpers/images";
 import { Overlay } from "../Overlay/Overlay";
 import { Header } from "../Header/Header";
 import { QuietToggle } from "../QuietToggle/QuietToggle";
+import { isMobileOrTabletCheck } from "../../helpers/checkMobileTablet";
 
 import "./Gallery.less";
 
 const pad = (n) => String(n).padStart(2, "0");
 const clamp = (v, min, max) => Math.min(Math.max(v, min), max);
+
+// a horizontal swipe longer than this (px) moves to the next / previous picture
+const SWIPE_THRESHOLD = 30;
+
+const isTouchDevice = () =>
+  isMobileOrTabletCheck() ||
+  (window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
 
 // Horizontal film strip. Every picture keeps its own proportions (fixed
 // height, natural width) and stays parallel to the screen: depth comes only
@@ -28,7 +36,8 @@ export const Gallery = observer(() => {
   const cardsRef = useRef([]);
   // centres[i]: x of card i's centre inside the track
   const state = useRef({ target: 0, current: 0, centres: [], avg: 1 });
-  const drag = useRef({ down: false, x: 0, start: 0, moved: 0 });
+  const drag = useRef({ down: false, x: 0, dx: 0, start: 0, startIndex: 0, moved: 0, touch: false });
+  const [isTouch] = useState(isTouchDevice);
   const snapTimer = useRef(null);
   const activeRef = useRef(0);
   const activeIdRef = useRef(null);
@@ -166,23 +175,41 @@ export const Gallery = observer(() => {
 
   const onPointerDown = (e) => {
     if (e.button !== 0) return;
-    drag.current = { down: true, x: e.clientX, start: state.current.target, moved: 0 };
+    const start = state.current.target;
+    drag.current = {
+      down: true,
+      x: e.clientX,
+      dx: 0,
+      start,
+      startIndex: nearestIndex(start),
+      moved: 0,
+      touch: e.pointerType !== "mouse",
+    };
     clearTimeout(snapTimer.current);
   };
   const onPointerMove = (e) => {
     const g = drag.current;
     if (!g.down) return;
     const dx = e.clientX - g.x;
+    g.dx = dx;
     g.moved = Math.max(g.moved, Math.abs(dx));
     if (g.moved > 4) document.body.classList.add("is-dragging");
     const [min, max] = bounds();
-    state.current.target = clamp(g.start - dx * 1.6, min - 80, max + 80);
+    // a finger drags the strip 1:1, a mouse a bit faster
+    const speed = g.touch ? 1 : 1.6;
+    state.current.target = clamp(g.start - dx * speed, min - 80, max + 80);
   };
   const onPointerUp = () => {
-    if (!drag.current.down) return;
-    drag.current.down = false;
+    const g = drag.current;
+    if (!g.down) return;
+    g.down = false;
     document.body.classList.remove("is-dragging");
-    snap();
+    // swipe: a short flick left / right commits to the next / previous picture
+    if (g.touch && Math.abs(g.dx) > SWIPE_THRESHOLD) {
+      goTo(g.startIndex + (g.dx < 0 ? 1 : -1));
+    } else {
+      snap();
+    }
   };
 
   const open = (index) => {
@@ -207,6 +234,7 @@ export const Gallery = observer(() => {
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerLeave={onPointerUp}
+      onPointerCancel={onPointerUp}
     >
       <div className="noir__grain" aria-hidden="true" />
       <Header />
@@ -268,13 +296,13 @@ export const Gallery = observer(() => {
               transform: `scaleX(${pictures.length > 1 ? active / (pictures.length - 1) : 1})`,
             }}
           />
-          <div className="noir__hint">{t("gallery.drag")}</div>
+          <div className="noir__hint">{t(isTouch ? "gallery.swipe" : "gallery.drag")}</div>
         </div>
 
         <QuietToggle />
       </footer>
 
-      {showOverlay && <Overlay setShowOverlay={setShowOverlay} />}
+      {showOverlay && <Overlay setShowOverlay={setShowOverlay} isMobile={isTouch} />}
     </div>
   );
 });
