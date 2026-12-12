@@ -246,6 +246,12 @@ export class PictureStore {
     this.selectedPicture = picture;
   };
 
+  // Pictures currently allowed on screen (explicit ones only once unlocked).
+  getVisiblePictures = () =>
+    this.pictures.filter(
+      (picture) => pageStore.showSensiblePictures || !picture.explicit
+    );
+
   setIsPictureLoading = (isPictureLoading) => {
     this.isPictureLoading = isPictureLoading;
   };

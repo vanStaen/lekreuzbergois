@@ -1,17 +1,10 @@
 import React, { useLayoutEffect, useEffect } from "react";
 import { observer } from "mobx-react";
-import {
-  createBrowserRouter,
-  createRoutesFromElements,
-  Route,
-} from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
 import { Main } from "./pages/Main";
-import { pageStore } from "./store/pageStore";
-import { LanguageDropDown } from "./components/LanguageDropDown/LanguageDropDown";
-import { Socials } from "./components/Socials/Socials";
 import { consoleGreetings } from "./helpers/consoleGreetings";
+import { usePointer } from "./helpers/usePointer";
 
 import "../src/lib/i18n";
 import "./App.less";
@@ -25,49 +18,27 @@ window.addEventListener("resize", defineVariableHeight);
 
 const App = observer(() => {
   const { i18n } = useTranslation();
+  usePointer();
 
   useLayoutEffect(() => {
-    // Define variable height
     defineVariableHeight();
   }, []);
 
   useEffect(() => {
     const language = navigator.language || navigator.userLanguage;
-    if (language === "de-DE") {
+    if (language.startsWith("de")) {
       i18n.changeLanguage("de-DE");
-    } else if (language === "fr-FR") {
+    } else if (language.startsWith("fr")) {
       i18n.changeLanguage("fr-FR");
     } else {
       i18n.changeLanguage("en-US");
     }
-  }, [i18n]);
-
-  useEffect(() => {
     consoleGreetings();
-  }, []);
-
-  useEffect(() => {
-    if (pageStore.language === "fr-FR") {
-      i18n.changeLanguage("fr-FR");
-    } else if (pageStore.language === "de-DE") {
-      i18n.changeLanguage("de-DE");
-    } else {
-      i18n.changeLanguage("en-US");
-    }
-  }, [pageStore.language, i18n]);
-
-  const router = createBrowserRouter(
-    createRoutesFromElements(<Route path="./" element={<Main />}></Route>)
-  );
+  }, [i18n]);
 
   return (
     <div className="App">
-      <div className="main">
-        <LanguageDropDown />
-        <Socials />
-        {/*<RouterProvider router={router} />*/}
-        <Main />
-      </div>
+      <Main />
     </div>
   );
 });
