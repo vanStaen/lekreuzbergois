@@ -1,81 +1,57 @@
 import React, { useState } from "react";
 import { observer } from "mobx-react-lite";
-import { LoadingOutlined, FrownOutlined } from "@ant-design/icons";
-import { useTranslation } from "react-i18next";
-import { Spin } from "antd";
 
-import { pictureStore } from "../../store/pictureStore";
 import { pageStore } from "../../store/pageStore";
+import { pictureStore } from "../../store/pictureStore";
+import { thumbUrl } from "../../helpers/images";
 import { Overlay } from "../Overlay/Overlay";
-import { PinInput } from "../PinInput/PinInput";
-import { Title } from "../Title/Title";
-import useImage from "../../helpers/useImage";
+import { SocialLinks } from "../Header/SocialLinks";
+import { LanguageSwitch } from "../Header/LanguageSwitch";
+import { QuietToggle } from "../QuietToggle/QuietToggle";
 
 import "./GalleryMobile.less";
 
+const pad = (n) => String(n).padStart(2, "0");
+
 export const GalleryMobile = observer(() => {
   const [showOverlay, setShowOverlay] = useState(false);
-  const { t } = useTranslation();
+  const pictures = pictureStore.getVisiblePictures();
 
-  const handleClick = async (pictureId) => {
-    await pictureStore.setSelectedPicture(pictureId);
+  const open = (id) => {
+    pictureStore.setSelectedPicture(id);
     setShowOverlay(true);
   };
 
-  const picturesFormatted = pictureStore.pictures.map((picture) => {
-    const { loading, image, error } = useImage(
-      picture.name,
-      "img/thumbs",
-      picture.imgtype
-    );
-
-    return (
-      <div
-        className="galleryMobile__imageContainer"
-        onClick={() => handleClick(picture.id)}
-      >
-        {loading ? (
-          <Spin
-            indicator={<LoadingOutlined spin />}
-            size="large"
-            className="galleryMobile__imageLoading"
-          />
-        ) : error ? (
-          <div className="galleryMobile__imageError">
-            <FrownOutlined />
-            <div className="galleryMobile__textError">
-              Error when loading image
-            </div>
-          </div>
-        ) : (
-          <img
-            className={`galleryMobile__image ${
-              !pageStore.showSensiblePictures &&
-              picture.explicit &&
-              "galleryMobile__imageSensible"
-            }`}
-            src={image}
-            draggable="false"
-          />
-        )}
-      </div>
-    );
-  });
-
   return (
-    <>
-      <div
-        className="galleryMobile__container"
-        style={{ minHeight: window.innerHeight }}
-      >
-        <Title />
-        <div className="galleryMobile__socialsSpacer"></div>
-        {picturesFormatted}
-      </div>
-      {pageStore.showPinInput && <PinInput />}
-      {showOverlay && (
-        <Overlay setShowOverlay={setShowOverlay} isMobile={true} />
-      )}
-    </>
+    <div className="peepMobile">
+      <header className="peepMobile__header">
+        <div>
+          <div className="peep__mark">le Kreuzbergois</div>
+          <div className="peep__desc">
+            {pageStore.showSensiblePictures ? "Sexiest photographer" : "Boring photographer"}
+          </div>
+        </div>
+        <LanguageSwitch />
+      </header>
+
+      {pictures.map((picture, i) => (
+        <figure key={picture.id} className="peepMobile__item" onClick={() => open(picture.id)}>
+          <img src={thumbUrl(picture)} alt={picture.desc} loading="lazy" draggable="false" />
+          <figcaption>
+            <span className="peepMobile__num">
+              N°{pad(i + 1)} · {picture.year}
+            </span>
+            <span className="peepMobile__title">{picture.desc}</span>
+          </figcaption>
+        </figure>
+      ))}
+
+      <footer className="peepMobile__footer">
+        <SocialLinks />
+        <QuietToggle />
+      </footer>
+
+      {showOverlay && <Overlay setShowOverlay={setShowOverlay} isMobile={true} />}
+    </div>
   );
 });
