@@ -14,9 +14,10 @@ import "./Gallery.less";
 const pad = (n) => String(n).padStart(2, "0");
 const clamp = (v, min, max) => Math.min(Math.max(v, min), max);
 
-// Horizontal film strip. Scroll position is eased in a rAF loop; every card
-// is rotated / pushed back in 3D according to its distance from the centre,
-// and the whole stage leans toward the cursor (via --mx / --my).
+// Horizontal film strip. Every picture keeps its own proportions (fixed
+// height, natural width) and stays parallel to the screen: depth comes only
+// from translateZ plus a perspective origin that follows the cursor, so the
+// pictures are scaled and shifted by the 3D, never skewed.
 export const Gallery = observer(() => {
   const { t } = useTranslation();
   const [active, setActive] = useState(0);
@@ -25,35 +26,74 @@ export const Gallery = observer(() => {
   const pictures = pictureStore.getVisiblePictures();
   const trackRef = useRef(null);
   const cardsRef = useRef([]);
-  const state = useRef({ target: 0, current: 0, step: 1, max: 0 });
+  // centres[i]: x of card i's centre inside the track
+  const state = useRef({ target: 0, current: 0, centres: [], avg: 1 });
   const drag = useRef({ down: false, x: 0, start: 0, moved: 0 });
   const snapTimer = useRef(null);
   const activeRef = useRef(0);
+  const activeIdRef = useRef(null);
 
-  const measure = () => {
-    const first = cardsRef.current[0];
-    const second = cardsRef.current[1];
-    if (!first) return;
-    const step = second ? second.offsetLeft - first.offsetLeft : first.offsetWidth;
-    state.current.step = step;
-    state.current.max = step * (pictures.length - 1);
-    state.current.target = clamp(state.current.target, 0, state.current.max);
+  const bounds = () => {
+    const c = state.current.centres;
+    return [c[0] || 0, c[c.length - 1] || 0];
   };
 
-  const snap = () => {
+  const nearestIndex = (x) => {
+    const c = state.current.centres;
+    let best = 0;
+    c.forEach((v, i) => {
+      if (Math.abs(v - x) < Math.abs(c[best] - x)) best = i;
+    });
+    return best;
+  };
+
+  const measure = () => {
     const s = state.current;
-    s.target = clamp(Math.round(s.target / s.step) * s.step, 0, s.max);
+    const wasIndex = nearestIndex(s.target);
+    const hadCentres = s.centres.length > 0;
+    s.centres = cardsRef.current
+      .filter(Boolean)
+      .map((card) => card.offsetLeft + card.offsetWidth / 2);
+    const [min, max] = bounds();
+    s.avg = s.centres.length > 1 ? (max - min) / (s.centres.length - 1) : 1;
+    // keep the same picture centred while widths settle (images loading)
+    const keep = hadCentres ? s.centres[wasIndex] : min;
+    if (keep !== undefined) {
+      const delta = keep - s.target;
+      s.target += delta;
+      s.current += delta;
+    }
+  };
+
+  // dir: direction of the last wheel movement, so that even a single small
+  // wheel notch commits to the next / previous picture instead of bouncing back
+  const snap = (dir = 0) => {
+    const s = state.current;
+    let index = nearestIndex(s.target);
+    const c = s.centres;
+    if (dir > 0 && c[index] < s.target - 2) index += 1;
+    if (dir < 0 && c[index] > s.target + 2) index -= 1;
+    index = clamp(index, 0, c.length - 1);
+    s.target = c[index] || 0;
   };
 
   const goTo = (index) => {
     clearTimeout(snapTimer.current);
-    state.current.target = clamp(index, 0, pictures.length - 1) * state.current.step;
+    const c = state.current.centres;
+    const i = clamp(index, 0, c.length - 1);
+    if (c[i] !== undefined) state.current.target = c[i];
   };
 
   useLayoutEffect(() => {
     cardsRef.current = cardsRef.current.slice(0, pictures.length);
+    const s = state.current;
+    s.centres = [];
     measure();
-    snap();
+    // keep the picture that was centred in the middle when the list changes
+    const index = pictures.findIndex((p) => p.id === activeIdRef.current);
+    if (index >= 0 && s.centres[index] !== undefined) {
+      s.target = s.current = s.centres[index];
+    }
   }, [pictures.length]);
 
   useEffect(() => {
@@ -63,35 +103,38 @@ export const Gallery = observer(() => {
       s.current += (s.target - s.current) * 0.085;
       if (Math.abs(s.target - s.current) < 0.05) s.current = s.target;
       if (trackRef.current) {
-        trackRef.current.style.transform = `translate3d(${-s.current}px,0,0)`;
+        trackRef.current.style.transform = `translate3d(${(
+          window.innerWidth / 2 - s.current
+        ).toFixed(2)}px,0,0)`;
       }
-      const progress = s.current / s.step;
-      cardsRef.current.forEach((card, i) => {
+      s.centres.forEach((centre, i) => {
+        const card = cardsRef.current[i];
         if (!card) return;
-        const d = clamp(i - progress, -3, 3); // distance from centre, in cards
-        const ad = Math.abs(d);
-        card.style.setProperty("--d", d.toFixed(3));
-        card.style.setProperty("--ad", ad.toFixed(3));
+        const ad = Math.min(Math.abs(centre - s.current) / s.avg, 3);
         const f = Math.min(ad, 1);
+        card.style.setProperty("--ad", ad.toFixed(3));
         card.style.setProperty(
           "--filter",
-          `grayscale(${(f * 100).toFixed(1)}%) brightness(${(1 - f * 0.4).toFixed(3)})`
+          `grayscale(${(f * 100).toFixed(1)}%) brightness(${(1 - f * 0.45).toFixed(3)})`
         );
       });
-      const nearest = clamp(Math.round(progress), 0, cardsRef.current.length - 1);
+      const nearest = nearestIndex(s.current);
       if (nearest !== activeRef.current) {
         activeRef.current = nearest;
         setActive(nearest);
+      }
+      const visible = pictureStore.getVisiblePictures();
+      if (visible[nearest] && s.centres.length === visible.length) {
+        activeIdRef.current = visible[nearest].id;
       }
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
 
-    const onResize = () => measure();
-    window.addEventListener("resize", onResize);
+    window.addEventListener("resize", measure);
     return () => {
       cancelAnimationFrame(raf);
-      window.removeEventListener("resize", onResize);
+      window.removeEventListener("resize", measure);
     };
   }, []);
 
@@ -100,15 +143,17 @@ export const Gallery = observer(() => {
     const onWheel = (e) => {
       e.preventDefault();
       const s = state.current;
+      const [min, max] = bounds();
       const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-      s.target = clamp(s.target + delta * 1.1, 0, s.max);
+      s.target = clamp(s.target + delta * 1.1, min, max);
       clearTimeout(snapTimer.current);
-      snapTimer.current = setTimeout(snap, 180);
+      snapTimer.current = setTimeout(() => snap(Math.sign(delta)), 160);
     };
     const onKey = (e) => {
       if (pageStore.showPinInput) return;
-      if (e.key === "ArrowRight") goTo(activeRef.current + 1);
-      if (e.key === "ArrowLeft") goTo(activeRef.current - 1);
+      const at = nearestIndex(state.current.target);
+      if (e.key === "ArrowRight") goTo(at + 1);
+      if (e.key === "ArrowLeft") goTo(at - 1);
       if (e.key === "Enter") open(activeRef.current);
     };
     window.addEventListener("wheel", onWheel, { passive: false });
@@ -130,7 +175,8 @@ export const Gallery = observer(() => {
     const dx = e.clientX - g.x;
     g.moved = Math.max(g.moved, Math.abs(dx));
     if (g.moved > 4) document.body.classList.add("is-dragging");
-    state.current.target = clamp(g.start - dx * 1.6, -80, state.current.max + 80);
+    const [min, max] = bounds();
+    state.current.target = clamp(g.start - dx * 1.6, min - 80, max + 80);
   };
   const onPointerUp = () => {
     if (!drag.current.down) return;
@@ -179,7 +225,12 @@ export const Gallery = observer(() => {
               onClick={() => onCardClick(i)}
             >
               <div className="noir__cardInner">
-                <img src={thumbUrl(picture)} alt={picture.desc} draggable="false" />
+                <img
+                  src={thumbUrl(picture)}
+                  alt={picture.desc}
+                  draggable="false"
+                  onLoad={measure}
+                />
                 <div className="noir__sheen" />
               </div>
             </div>
