@@ -17,6 +17,7 @@ module.exports = {
   plugins: [
     new HtmlWebpackPlugin({
       template: "./public/index.html",
+      chunks: ["index"],
     }),
     new webpack.DefinePlugin({
       "process.env.API_URL": JSON.stringify("https://vanstaen.github.io/lekreuzbergois/"),
@@ -27,6 +28,7 @@ module.exports = {
         { from: "public/avatar.jpg" },
         { from: "public/manifest.webmanifest" },
         { from: "public/CNAME" },
+        { from: "public/robots.txt" },
       ],
     }),
   ],
