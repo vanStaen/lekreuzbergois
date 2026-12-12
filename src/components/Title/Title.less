@@ -1,6 +1,8 @@
 @font-face {
-  font-family: "KleistFrakturZier";
-  src: url("./KleistFrakturZier.ttf") format("truetype");
+  /* Elsie by Alejandro Inler, SIL OFL 1.1 (see Elsie-OFL.txt):
+     a vintage, Art Nouveau-flavoured high-contrast display serif. */
+  font-family: "Elsie";
+  src: url("./Elsie.woff2") format("woff2");
   font-display: swap;
 }
 
@@ -11,7 +13,8 @@
   user-select: none;
 
   .brand__mark {
-    font-family: "KleistFrakturZier", serif;
+    font-family: "Elsie", "Didot", serif;
+    font-weight: normal;
     font-size: 34px;
     line-height: 1;
     color: var(--ink);
@@ -25,6 +28,38 @@
     letter-spacing: 0.42em;
     color: var(--ink-soft);
     padding-left: 3px;
+  }
+
+  .brand__word {
+    display: inline-block;
+    perspective: 60px;
+  }
+
+  .brand__flap {
+    display: inline-block;
+    transform-origin: 50% 50%;
+  }
+
+  .brand__flap--flip {
+    animation: brand-flap 70ms linear;
+  }
+}
+
+@keyframes brand-flap {
+  0% {
+    transform: rotateX(80deg);
+    opacity: 0.5;
+  }
+  55%,
+  100% {
+    transform: rotateX(0deg);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brand .brand__flap--flip {
+    animation: none;
   }
 }
 

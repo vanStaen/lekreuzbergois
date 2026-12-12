@@ -25,7 +25,11 @@ module.exports = {
     }),
     new CopyPlugin({
       patterns: [
-        { from: "public/avatar.jpg" },
+        { from: "public/favicon.svg" },
+        { from: "public/favicon-32.png" },
+        { from: "public/apple-touch-icon.png" },
+        { from: "public/icon-192.png" },
+        { from: "public/icon-512.png" },
         { from: "public/manifest.webmanifest" },
         { from: "public/CNAME" },
         { from: "public/robots.txt" },
