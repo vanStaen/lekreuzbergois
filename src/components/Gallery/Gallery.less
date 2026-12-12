@@ -243,3 +243,68 @@
 .noir__footer .quietToggle {
   padding-bottom: 10px;
 }
+
+/* Narrow screens (phones): same film strip, tighter chrome */
+@media (max-width: 690px) {
+  .noir {
+    --cardH: calc(var(--vh, 1vh) * 100 - 24px); /* 12px above and below */
+    --gap: 8vw;
+  }
+
+  .noir::after {
+    background: linear-gradient(
+      180deg,
+      rgba(12, 11, 10, 0.72) 0,
+      rgba(12, 11, 10, 0) 110px,
+      rgba(12, 11, 10, 0) calc(100% - 170px),
+      rgba(12, 11, 10, 0.85) 100%
+    );
+  }
+
+  .noir__footer {
+    grid-template-columns: auto 1fr auto;
+    gap: 14px 18px;
+    padding: 0 20px 22px;
+  }
+
+  .noir__counter {
+    gap: 6px;
+    .noir__counterNow {
+      font-size: 54px;
+    }
+    .noir__counterTotal {
+      font-size: 13px;
+    }
+  }
+
+  .noir__meta {
+    min-width: 0;
+    padding-bottom: 2px;
+    .noir__metaTitle {
+      font-size: 18px;
+    }
+    .noir__metaYear {
+      gap: 8px;
+      margin-top: 6px;
+      font-size: 9px;
+      letter-spacing: 0.24em;
+    }
+    .noir__metaSep {
+      width: 14px;
+    }
+  }
+
+  .noir__footer .quietToggle {
+    padding-bottom: 4px;
+  }
+
+  /* progress bar runs along the full width, under the rest */
+  .noir__progress {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    padding-bottom: 0;
+    .noir__hint {
+      margin-top: 8px;
+    }
+  }
+}
