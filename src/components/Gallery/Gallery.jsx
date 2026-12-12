@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { pageStore } from "../../store/pageStore";
 import { pictureStore } from "../../store/pictureStore";
-import { thumbUrl } from "../../helpers/images";
+import { thumbUrl, thumbSize } from "../../helpers/images";
 import { Overlay } from "../Overlay/Overlay";
 import { Header } from "../Header/Header";
 import { QuietToggle } from "../QuietToggle/QuietToggle";
@@ -218,12 +218,22 @@ export const Gallery = observer(() => {
               key={picture.id}
               ref={(el) => (cardsRef.current[i] = el)}
               className={`noir__card ${i === active ? "is-active" : ""}`}
+              style={{
+                // full screen height, unless the picture is so wide that it
+                // would not fit the screen width at that height
+                height: `min(var(--cardH), ${(
+                  (92 * thumbSize(picture)[1]) /
+                  thumbSize(picture)[0]
+                ).toFixed(2)}vw)`,
+              }}
               onClick={() => onCardClick(i)}
             >
               <div className="noir__cardInner">
                 <img
                   src={thumbUrl(picture)}
                   alt={picture.desc}
+                  width={thumbSize(picture)[0]}
+                  height={thumbSize(picture)[1]}
                   draggable="false"
                   onLoad={measure}
                 />

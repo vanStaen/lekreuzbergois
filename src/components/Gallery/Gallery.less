@@ -1,6 +1,6 @@
 .noir {
-  --cardH: min(58vh, 46vw);
-  --gap: 11vh;
+  --cardH: calc(var(--vh, 1vh) * 100);
+  --gap: 12vh;
 
   position: fixed;
   inset: 0;
@@ -11,13 +11,30 @@
   perspective: 1200px;
   /* the viewpoint follows the cursor: real parallax between depths,
      and since every picture stays parallel to the screen, no distortion */
-  perspective-origin: calc(50% + var(--mx) * 22%) calc(46% + var(--my) * 18%);
+  perspective-origin: calc(50% + var(--mx) * 22%) calc(50% + var(--my) * 18%);
   background: radial-gradient(
       ellipse 60% 55% at calc(50% + var(--mx) * 8%) calc(46% + var(--my) * 8%),
       #1c1916 0%,
       transparent 70%
     ),
     var(--bg);
+}
+
+/* soft shades at the top and bottom so the header and footer stay readable
+   over a full-height picture */
+.noir::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(12, 11, 10, 0.72) 0,
+    rgba(12, 11, 10, 0) 150px,
+    rgba(12, 11, 10, 0) calc(100% - 190px),
+    rgba(12, 11, 10, 0.8) 100%
+  );
 }
 
 .noir__grain {
@@ -51,11 +68,12 @@
 
 .noir__track {
   position: absolute;
-  top: 46%;
+  top: 0;
+  bottom: 0;
   left: 0;
   display: flex;
+  align-items: center;
   gap: var(--gap);
-  margin-top: calc(var(--cardH) / -2);
   transform-style: preserve-3d;
   will-change: transform;
 }
@@ -63,10 +81,9 @@
 .noir__card {
   --ad: 0;
   flex: 0 0 auto;
-  height: var(--cardH);
   transform-style: preserve-3d;
   /* depth only — no rotation */
-  transform: translateZ(calc(var(--ad) * -220px));
+  transform: translateZ(calc(var(--ad) * -340px));
   opacity: calc(1 - var(--ad) * 0.18);
   cursor: pointer;
   pointer-events: auto;
@@ -105,11 +122,6 @@
   &.is-active {
     .noir__sheen {
       opacity: 1;
-    }
-    &:hover .noir__cardInner {
-      transform: translateZ(50px);
-      box-shadow: calc(var(--mx) * -44px) calc(60px + var(--my) * -34px) 100px -30px
-        rgba(0, 0, 0, 1);
     }
   }
 }
