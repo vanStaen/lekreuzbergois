@@ -32,23 +32,33 @@
 
   .brand__word {
     display: inline-block;
-    animation: brand-word-in 0.5s ease-out;
+    perspective: 60px;
+  }
+
+  .brand__flap {
+    display: inline-block;
+    transform-origin: 50% 50%;
+  }
+
+  .brand__flap--flip {
+    animation: brand-flap 70ms linear;
   }
 }
 
-@keyframes brand-word-in {
-  from {
-    opacity: 0;
-    transform: translateY(3px);
+@keyframes brand-flap {
+  0% {
+    transform: rotateX(80deg);
+    opacity: 0.5;
   }
-  to {
+  55%,
+  100% {
+    transform: rotateX(0deg);
     opacity: 1;
-    transform: none;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .brand .brand__word {
+  .brand .brand__flap--flip {
     animation: none;
   }
 }
