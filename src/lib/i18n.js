@@ -13,6 +13,18 @@ i18n
   .init({
     debug: false,
     fallbackLng: 'en',
+    // The language switch uses region codes (en-US, de-DE, fr-FR): map any
+    // detected language onto one of them. A choice made with the switch is
+    // stored in localStorage and wins over the browser language next visit.
+    detection: {
+      order: ['localStorage', 'navigator'],
+      caches: ['localStorage'],
+      convertDetectedLanguage: (lng) => {
+        if (lng.startsWith('de')) return 'de-DE';
+        if (lng.startsWith('fr')) return 'fr-FR';
+        return 'en-US';
+      },
+    },
     interpolation: {
       escapeValue: false, // not needed for react as it escapes by default
     },
