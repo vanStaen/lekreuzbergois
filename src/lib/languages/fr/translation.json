@@ -20,5 +20,16 @@
     },
     "general": {
         "on": "sur"
+    },
+    "shop": {
+        "title": "Boutique",
+        "product": "Tee noir — le Kreuzbergois",
+        "description": "Tee-shirt noir en coton épais, le logo le Kreuzbergois imprimé en blanc cassé sur la poitrine. Unisexe, coupe droite.",
+        "size": "Taille",
+        "chooseSize": "choisissez une taille",
+        "order": "Commander",
+        "orderSubject": "Commande",
+        "orderBody": "Bonjour,\n\nJe souhaite commander le tee noir le Kreuzbergois en taille {{size}}.\n\nNom :\nAdresse de livraison :\n\nMerci !",
+        "note": "Commander ouvre un email : nous répondons avec les détails de paiement et de livraison."
     }
 }
