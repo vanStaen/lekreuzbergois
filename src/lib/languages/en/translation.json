@@ -20,5 +20,22 @@
     },
     "general": {
         "on": "on"
+    },
+    "shop": {
+        "title": "Shop",
+        "product": "Tee — le Kreuzbergois",
+        "description": "Heavy cotton tee with the le Kreuzbergois mark printed across the chest: off-white on black, black on white. Unisex, regular fit.",
+        "size": "Size",
+        "chooseSize": "choose a size",
+        "order": "Order",
+        "orderSubject": "Order",
+        "orderBody": "Hello,\n\nI would like to order the le Kreuzbergois tee in {{color}}, size {{size}}.\n\nName:\nShipping address:\n\nThanks!",
+        "note": "Ordering opens an email: we reply with payment and shipping details.",
+        "color": "Colour",
+        "colors": {
+            "black": "Black",
+            "white": "White"
+        },
+        "teeAlt": "{{color}} tee shirt with the le Kreuzbergois logo"
     }
 }

@@ -73,17 +73,27 @@
 @media (max-width: 690px) {
   .siteHeader {
     padding: 20px 20px;
+    gap: 16px;
+
+    .brand {
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
 
     .siteHeader__right {
       flex-direction: column;
       align-items: flex-end;
       gap: 12px;
       padding-top: 4px;
+      min-width: 0;
+      flex-shrink: 1;
     }
   }
 
   .socialLinks {
-    gap: 14px;
-    letter-spacing: 0.2em;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 10px 12px;
+    letter-spacing: 0.16em;
   }
 }

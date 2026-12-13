@@ -20,5 +20,22 @@
     },
     "general": {
         "on": "auf"
+    },
+    "shop": {
+        "title": "Shop",
+        "product": "T-Shirt — le Kreuzbergois",
+        "description": "Schweres Baumwoll-T-Shirt mit dem le Kreuzbergois Logo auf der Brust: naturweiß auf Schwarz, schwarz auf Weiß. Unisex, normale Passform.",
+        "size": "Größe",
+        "chooseSize": "Größe wählen",
+        "order": "Bestellen",
+        "orderSubject": "Bestellung",
+        "orderBody": "Hallo,\n\nich möchte das le Kreuzbergois T-Shirt in {{color}}, Größe {{size}} bestellen.\n\nName:\nLieferadresse:\n\nDanke!",
+        "note": "Die Bestellung öffnet eine E-Mail: wir antworten mit Zahlungs- und Versanddetails.",
+        "color": "Farbe",
+        "colors": {
+            "black": "Schwarz",
+            "white": "Weiß"
+        },
+        "teeAlt": "T-Shirt in {{color}} mit dem le Kreuzbergois Logo"
     }
 }
