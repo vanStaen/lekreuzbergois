@@ -228,3 +228,57 @@
     font-size: 36px;
   }
 }
+
+// Large screens: the page fits the viewport exactly, no scroll.
+// Vertical spacing and the tee scale with the viewport height instead.
+@media (min-width: 861px) {
+  .shop {
+    height: 100vh;
+    height: calc(var(--vh, 1vh) * 100);
+    overflow: hidden;
+  }
+
+  .shop__main {
+    height: 100%;
+    min-height: 0;
+    padding: clamp(96px, 14vh, 140px) 48px clamp(24px, 6vh, 80px);
+  }
+
+  .shop__visual {
+    height: 100%;
+    min-height: 0;
+    align-items: center;
+  }
+
+  .tee {
+    width: auto;
+    max-width: min(100%, 520px);
+    max-height: 100%;
+  }
+
+  .shop__name {
+    margin: clamp(8px, 1.4vh, 14px) 0 clamp(6px, 1vh, 10px);
+    font-size: clamp(34px, 5vh, 46px);
+  }
+
+  .shop__desc {
+    margin: clamp(12px, 2.6vh, 26px) 0 clamp(14px, 3.4vh, 34px);
+    font-size: clamp(16px, 2.1vh, 19px);
+  }
+
+  .shop__colors {
+    margin: clamp(8px, 1.2vh, 12px) 0 clamp(12px, 2.6vh, 26px);
+  }
+
+  .shop__sizes {
+    margin: clamp(8px, 1.2vh, 12px) 0 clamp(14px, 3vh, 30px);
+  }
+
+  .shop__order {
+    padding: clamp(12px, 1.8vh, 16px);
+  }
+
+  .shop__note {
+    margin-top: clamp(10px, 1.6vh, 16px);
+  }
+}
