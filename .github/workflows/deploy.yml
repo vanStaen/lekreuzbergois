@@ -30,8 +30,18 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-      # Builds into ./build and pushes it to the gh-pages branch
+      - run: npm run build
+
+      # Pushes ./build to the gh-pages branch. GitHub sometimes refuses the
+      # clone with a transient 403, so retry a few times before failing.
       - name: Deploy
-        run: npm run deploy -- -r "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+        run: |
+          for attempt in 1 2 3 4; do
+            npx gh-pages -d build -r "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" && exit 0
+            echo "::warning::gh-pages push failed (attempt $attempt)"
+            rm -rf node_modules/.cache/gh-pages
+            sleep $((attempt * 15))
+          done
+          exit 1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
