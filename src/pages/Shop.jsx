@@ -6,16 +6,18 @@ import { Header } from "../components/Header/Header";
 import "./Shop.less";
 
 const SIZES = ["XS", "S", "M", "L", "XL", "XXL"];
+const COLORS = ["black", "white"];
 const PRICE = 35;
 const CONTACT = "info@lekreuzbergois.com";
 
-// Black tee, front view, with the "le Kreuzbergois" mark across the chest.
-const TeeShirt = () => (
+// Tee, front view, with the "le Kreuzbergois" mark across the chest.
+// The colour is a modifier class: see .tee--black / .tee--white in Shop.less.
+const TeeShirt = ({ color, label }) => (
   <svg
-    className="tee"
+    className={`tee tee--${color}`}
     viewBox="0 0 400 440"
     role="img"
-    aria-label="Black tee shirt with the le Kreuzbergois logo"
+    aria-label={label}
   >
     <defs>
       <linearGradient id="teeShade" x1="0" y1="0" x2="1" y2="0">
@@ -31,6 +33,7 @@ const TeeShirt = () => (
     />
     <path
       d="M140 20 C160 44 240 44 260 20 L340 50 L392 130 L330 162 L318 142 L318 425 L82 425 L82 142 L70 162 L8 130 L60 50 Z"
+      className="tee__shade"
       fill="url(#teeShade)"
     />
     <path className="tee__seam" d="M140 20 C160 52 240 52 260 20" />
@@ -44,7 +47,9 @@ const TeeShirt = () => (
 
 export const Shop = () => {
   const { t } = useTranslation();
+  const [color, setColor] = useState("black");
   const [size, setSize] = useState(null);
+  const colorName = t(`shop.colors.${color}`);
   const [needSize, setNeedSize] = useState(false);
 
   const order = () => {
@@ -52,8 +57,10 @@ export const Shop = () => {
       setNeedSize(true);
       return;
     }
-    const subject = `${t("shop.orderSubject")} – ${t("shop.product")} (${size})`;
-    const body = t("shop.orderBody", { size });
+    const subject = `${t("shop.orderSubject")} – ${t(
+      "shop.product"
+    )} (${colorName}, ${size})`;
+    const body = t("shop.orderBody", { color: colorName, size });
     window.location.href = `mailto:${CONTACT}?subject=${encodeURIComponent(
       subject
     )}&body=${encodeURIComponent(body)}`;
@@ -64,7 +71,10 @@ export const Shop = () => {
       <Header />
       <main className="shop__main">
         <div className="shop__visual">
-          <TeeShirt />
+          <TeeShirt
+            color={color}
+            label={t("shop.teeAlt", { color: colorName })}
+          />
         </div>
 
         <section className="shop__info">
@@ -74,12 +84,40 @@ export const Shop = () => {
           <p className="shop__desc">{t("shop.description")}</p>
 
           <div className="shop__label">
+            {t("shop.color")} <span className="shop__value">{colorName}</span>
+          </div>
+          <div
+            className="shop__colors"
+            role="radiogroup"
+            aria-label={t("shop.color")}
+          >
+            {COLORS.map((c) => (
+              <button
+                key={c}
+                type="button"
+                role="radio"
+                aria-checked={color === c}
+                aria-label={t(`shop.colors.${c}`)}
+                title={t(`shop.colors.${c}`)}
+                className={`shop__swatch shop__swatch--${c} ${
+                  color === c ? "is-active" : ""
+                }`}
+                onClick={() => setColor(c)}
+              />
+            ))}
+          </div>
+
+          <div className="shop__label">
             {t("shop.size")}
             {needSize && !size && (
               <span className="shop__warn">{t("shop.chooseSize")}</span>
             )}
           </div>
-          <div className="shop__sizes" role="radiogroup" aria-label={t("shop.size")}>
+          <div
+            className="shop__sizes"
+            role="radiogroup"
+            aria-label={t("shop.size")}
+          >
             {SIZES.map((s) => (
               <button
                 key={s}

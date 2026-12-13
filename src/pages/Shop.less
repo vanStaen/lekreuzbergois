@@ -34,23 +34,55 @@
   filter: drop-shadow(0 30px 40px rgba(0, 0, 0, 0.6));
 
   .tee__body {
-    fill: #141312;
-    stroke: #2a2724;
     stroke-width: 1.5;
     stroke-linejoin: round;
+    transition: fill 0.4s ease, stroke 0.4s ease;
   }
 
   .tee__seam {
     fill: none;
-    stroke: #2a2724;
     stroke-width: 1.2;
     stroke-dasharray: 3 3;
+    transition: stroke 0.4s ease;
+  }
+
+  .tee__shade {
+    transition: opacity 0.4s ease;
   }
 
   .tee__logo {
     font-family: "Elsie", "Didot", serif;
     font-size: 30px;
-    fill: var(--ink);
+    transition: fill 0.4s ease;
+  }
+
+  &.tee--black {
+    .tee__body {
+      fill: #141312;
+      stroke: #2a2724;
+    }
+    .tee__seam {
+      stroke: #2a2724;
+    }
+    .tee__logo {
+      fill: var(--ink);
+    }
+  }
+
+  &.tee--white {
+    .tee__body {
+      fill: #f1ede6;
+      stroke: #cfc8bd;
+    }
+    .tee__seam {
+      stroke: #cfc8bd;
+    }
+    .tee__shade {
+      opacity: 0.3;
+    }
+    .tee__logo {
+      fill: #141312;
+    }
   }
 }
 
@@ -87,6 +119,43 @@
   font-size: 19px;
   line-height: 1.5;
   color: var(--ink-soft);
+}
+
+.shop__value {
+  margin-left: 10px;
+  color: var(--ink);
+}
+
+.shop__colors {
+  display: flex;
+  gap: 12px;
+  margin: 12px 0 26px;
+}
+
+.shop__swatch {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid var(--ink-faint);
+  outline: 1px solid transparent;
+  outline-offset: 4px;
+  transition: outline-color 0.25s ease;
+
+  &--black {
+    background: #141312;
+  }
+
+  &--white {
+    background: #f1ede6;
+  }
+
+  &:hover {
+    outline-color: var(--ink-faint);
+  }
+
+  &.is-active {
+    outline-color: var(--ink);
+  }
 }
 
 .shop__warn {
