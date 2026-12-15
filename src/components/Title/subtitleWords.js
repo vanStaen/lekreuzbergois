@@ -3,8 +3,9 @@
 export const SUBTITLE_WORDS = [
   "Boring photographer",
   "French gentrificator",
-  "Locally inspired",
+  "Locally uninspired",
   "Not even in kreuzberg",
   "sEnD nUdE pLiZ",
   "AI would do better",
+  "Kinkster wannabe",
 ];
