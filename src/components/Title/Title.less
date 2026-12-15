@@ -36,8 +36,20 @@
   }
 
   .brand__flap {
+    position: relative;
     display: inline-block;
     transform-origin: 50% 50%;
+  }
+
+  /* Invisible letter that sets the cell's width; the face sits over it. */
+  .brand__flapSize {
+    visibility: hidden;
+  }
+
+  .brand__flapFace {
+    position: absolute;
+    top: 0;
+    left: 0;
   }
 
   .brand__flap--flip {

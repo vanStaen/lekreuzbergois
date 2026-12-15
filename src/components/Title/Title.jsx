@@ -5,7 +5,7 @@ import "./Title.less";
 
 const READ_MS = 2500; // time a phrase stays still once all its letters landed
 const FLAP_MS = 70; // time per flap, like the clack of a station board
-const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const ALPHABET = "abcdefghijklmnopqrstuvwxyz";
 
 const reducedMotion = () =>
   typeof window !== "undefined" &&
@@ -14,9 +14,11 @@ const reducedMotion = () =>
 
 // Split-flap display: every cell flips through a few random letters before
 // landing on its target, cells further right flipping a little longer.
+// While flipping, each cell keeps the width of the matching letter of the
+// longer phrase (outgoing or incoming), so the board is never wider than it.
 const useSplitFlap = (target) => {
   const [cells, setCells] = useState(() =>
-    target.split("").map((char) => ({ char, flips: 0 }))
+    target.split("").map((char) => ({ char, size: char, flips: 0 }))
   );
   const cellsRef = useRef(cells);
   cellsRef.current = cells;
@@ -26,11 +28,13 @@ const useSplitFlap = (target) => {
     if (current.map((c) => c.char).join("") === target) return undefined;
 
     if (reducedMotion()) {
-      setCells(target.split("").map((char) => ({ char, flips: 0 })));
+      setCells(target.split("").map((char) => ({ char, size: char, flips: 0 })));
       return undefined;
     }
 
-    const length = Math.max(current.length, target.length);
+    const outgoing = current.map((c) => c.char).join("");
+    const longer = outgoing.length > target.length ? outgoing : target;
+    const length = longer.length;
     const queues = Array.from({ length }, (_, i) => {
       const steps = 2 + i + Math.floor(Math.random() * 3);
       const queue = Array.from(
@@ -43,7 +47,7 @@ const useSplitFlap = (target) => {
 
     let state = Array.from(
       { length },
-      (_, i) => current[i] || { char: " ", flips: 0 }
+      (_, i) => ({ ...(current[i] || { char: " ", flips: 0 }), size: longer[i] })
     );
 
     const timer = setInterval(() => {
@@ -52,11 +56,13 @@ const useSplitFlap = (target) => {
         const next = queues[i].shift();
         if (next === undefined) return cell;
         busy = busy || queues[i].length > 0;
-        return { char: next, flips: cell.flips + 1 };
+        return { ...cell, char: next, flips: cell.flips + 1 };
       });
       if (!busy) {
         clearInterval(timer);
-        state = state.slice(0, target.length);
+        state = state
+          .slice(0, target.length)
+          .map((cell) => ({ ...cell, size: cell.char }));
       }
       setCells(state);
     }, FLAP_MS);
@@ -94,7 +100,12 @@ export const Title = () => {
               className={cell.flips ? "brand__flap brand__flap--flip" : "brand__flap"}
               aria-hidden="true"
             >
-              {cell.char === " " ? " " : cell.char}
+              <span className="brand__flapSize">
+                {cell.size === " " ? "\u00a0" : cell.size}
+              </span>
+              <span className="brand__flapFace">
+                {cell.char === " " ? "\u00a0" : cell.char}
+              </span>
             </span>
           ))}
         </span>

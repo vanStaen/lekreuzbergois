@@ -4,8 +4,8 @@
 export const SUBTITLE_WORDS = [
   "Boring photographer, but sexy",
   "French gentrificator & sorry",
-  "Locally uninspired, but working on it",
-  "Not even in kreuzberg anymore, but still berlin",
+  "Locally uninspired, working on it",
+  "Not even in kreuzberg anymore",
   "Send nude? I can help with that",
-  "AI would do better but not that charming",
+  "AI would not do better, right?",
 ];
