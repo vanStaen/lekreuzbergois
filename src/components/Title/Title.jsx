@@ -14,8 +14,7 @@ const reducedMotion = () =>
 
 // Split-flap display: every cell flips through a few random letters before
 // landing on its target, cells further right flipping a little longer.
-const useSplitFlap = (word) => {
-  const target = word.toUpperCase();
+const useSplitFlap = (target) => {
   const [cells, setCells] = useState(() =>
     target.split("").map((char) => ({ char, flips: 0 }))
   );
@@ -96,8 +95,7 @@ export const Title = () => {
               {cell.char === " " ? " " : cell.char}
             </span>
           ))}
-        </span>{" "}
-        photographer
+        </span>
       </div>
     </div>
   );
