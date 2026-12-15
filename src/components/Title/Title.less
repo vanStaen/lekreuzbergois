@@ -27,7 +27,10 @@
     font-weight: 400;
     letter-spacing: 0.42em;
     color: var(--ink-soft);
-    padding-left: 3px;
+    align-self: center;
+    text-align: center;
+    /* Balance the spacing trailing the last letter so the text looks centred. */
+    padding-left: 0.42em;
   }
 
   .brand__word {
@@ -83,5 +86,6 @@
   /* Long phrases must leave room for the links on the right. */
   .brand .brand__desc {
     letter-spacing: 0.08em;
+    padding-left: 0.08em;
   }
 }
