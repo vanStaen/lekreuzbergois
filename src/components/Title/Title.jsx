@@ -3,9 +3,9 @@ import React, { useEffect, useRef, useState } from "react";
 import { SUBTITLE_WORDS as WORDS } from "./subtitleWords";
 import "./Title.less";
 
-const INTERVAL_MS = 3000;
+const READ_MS = 5000; // time a phrase stays still once all its letters landed
 const FLAP_MS = 70; // time per flap, like the clack of a station board
-const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const ALPHABET = "abcdefghijklmnopqrstuvwxyz";
 
 const reducedMotion = () =>
   typeof window !== "undefined" &&
@@ -14,10 +14,11 @@ const reducedMotion = () =>
 
 // Split-flap display: every cell flips through a few random letters before
 // landing on its target, cells further right flipping a little longer.
-const useSplitFlap = (word) => {
-  const target = word.toUpperCase();
+// The board takes the new phrase's length as soon as it starts flipping, each
+// cell keeping the width of its target letter.
+const useSplitFlap = (target) => {
   const [cells, setCells] = useState(() =>
-    target.split("").map((char) => ({ char, flips: 0 }))
+    target.split("").map((char) => ({ char, size: char, flips: 0 }))
   );
   const cellsRef = useRef(cells);
   cellsRef.current = cells;
@@ -27,25 +28,26 @@ const useSplitFlap = (word) => {
     if (current.map((c) => c.char).join("") === target) return undefined;
 
     if (reducedMotion()) {
-      setCells(target.split("").map((char) => ({ char, flips: 0 })));
+      setCells(target.split("").map((char) => ({ char, size: char, flips: 0 })));
       return undefined;
     }
 
-    const length = Math.max(current.length, target.length);
+    const length = target.length;
     const queues = Array.from({ length }, (_, i) => {
       const steps = 2 + i + Math.floor(Math.random() * 3);
       const queue = Array.from(
         { length: steps },
         () => ALPHABET[Math.floor(Math.random() * ALPHABET.length)]
       );
-      queue.push(target[i] || " ");
+      queue.push(target[i]);
       return queue;
     });
 
     let state = Array.from(
       { length },
-      (_, i) => current[i] || { char: " ", flips: 0 }
+      (_, i) => ({ ...(current[i] || { char: " ", flips: 0 }), size: target[i] })
     );
+    setCells(state); // resize to the new phrase right away
 
     const timer = setInterval(() => {
       let busy = false;
@@ -53,11 +55,10 @@ const useSplitFlap = (word) => {
         const next = queues[i].shift();
         if (next === undefined) return cell;
         busy = busy || queues[i].length > 0;
-        return { char: next, flips: cell.flips + 1 };
+        return { ...cell, char: next, flips: cell.flips + 1 };
       });
       if (!busy) {
         clearInterval(timer);
-        state = state.slice(0, target.length);
       }
       setCells(state);
     }, FLAP_MS);
@@ -71,14 +72,19 @@ const useSplitFlap = (word) => {
 export const Title = () => {
   const [index, setIndex] = useState(0);
   const cells = useSplitFlap(WORDS[index]);
+  const shown = useRef(false);
 
   useEffect(() => {
-    const timer = setInterval(
+    // The last letter flips up to length + 3 times before landing; the
+    // first phrase is already in place on load.
+    const settleMs = shown.current ? (WORDS[index].length + 4) * FLAP_MS : 0;
+    shown.current = true;
+    const timer = setTimeout(
       () => setIndex((i) => (i + 1) % WORDS.length),
-      INTERVAL_MS
+      settleMs + READ_MS
     );
-    return () => clearInterval(timer);
-  }, []);
+    return () => clearTimeout(timer);
+  }, [index]);
 
   return (
     <div className="brand">
@@ -93,11 +99,15 @@ export const Title = () => {
               className={cell.flips ? "brand__flap brand__flap--flip" : "brand__flap"}
               aria-hidden="true"
             >
-              {cell.char === " " ? " " : cell.char}
+              <span className="brand__flapSize">
+                {cell.size === " " ? "\u00a0" : cell.size}
+              </span>
+              <span className="brand__flapFace">
+                {cell.char === " " ? "\u00a0" : cell.char}
+              </span>
             </span>
           ))}
-        </span>{" "}
-        photographer
+        </span>
       </div>
     </div>
   );

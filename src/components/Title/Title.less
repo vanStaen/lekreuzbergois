@@ -25,10 +25,12 @@
     font-family: var(--sans);
     font-size: 9px;
     font-weight: 400;
-    text-transform: uppercase;
     letter-spacing: 0.42em;
     color: var(--ink-soft);
-    padding-left: 3px;
+    align-self: center;
+    text-align: center;
+    /* Balance the spacing trailing the last letter so the text looks centred. */
+    padding-left: 0.42em;
   }
 
   .brand__word {
@@ -37,8 +39,20 @@
   }
 
   .brand__flap {
+    position: relative;
     display: inline-block;
     transform-origin: 50% 50%;
+  }
+
+  /* Invisible letter that sets the cell's width; the face sits over it. */
+  .brand__flapSize {
+    visibility: hidden;
+  }
+
+  .brand__flapFace {
+    position: absolute;
+    top: 0;
+    left: 0;
   }
 
   .brand__flap--flip {
@@ -67,5 +81,11 @@
 @media (max-width: 690px) {
   .brand .brand__mark {
     font-size: 28px;
+  }
+
+  /* Long phrases must leave room for the links on the right. */
+  .brand .brand__desc {
+    letter-spacing: 0.08em;
+    padding-left: 0.08em;
   }
 }
