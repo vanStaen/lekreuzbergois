@@ -1,11 +1,3 @@
-@font-face {
-  /* Elsie by Alejandro Inler, SIL OFL 1.1 (see Elsie-OFL.txt):
-     a vintage, Art Nouveau-flavoured high-contrast display serif. */
-  font-family: "Elsie";
-  src: url("./Elsie.woff2") format("woff2");
-  font-display: swap;
-}
-
 .brand {
   display: inline-flex;
   flex-direction: column;
@@ -13,11 +5,20 @@
   user-select: none;
 
   .brand__mark {
-    font-family: "Elsie", "Didot", serif;
+    /* Logo: thin Bodoni Moda italic "le" set before Yeseva One. */
+    font-family: "Yeseva One", "Didot", serif;
     font-weight: normal;
     font-size: 34px;
     line-height: 1;
     color: var(--ink);
+  }
+
+  .brand__le {
+    font-family: "Bodoni Moda", "Didot", serif;
+    font-style: italic;
+    font-weight: 400;
+    font-size: 0.7em;
+    margin-right: 0.2em;
   }
 
   .brand__desc {

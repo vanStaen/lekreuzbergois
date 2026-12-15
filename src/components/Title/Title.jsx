@@ -82,7 +82,9 @@ export const Title = () => {
 
   return (
     <div className="brand">
-      <div className="brand__mark">le Kreuzbergois</div>
+      <div className="brand__mark">
+        <span className="brand__le">le</span>Kreuzbergois
+      </div>
       <div className="brand__desc">
         <span className="brand__word" aria-label={WORDS[index]}>
           {cells.map((cell, i) => (

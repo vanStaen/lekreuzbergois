@@ -40,7 +40,8 @@ const TeeShirt = ({ color, label }) => (
     <path className="tee__seam" d="M82 142 L82 100 M318 142 L318 100" />
     <path className="tee__seam" d="M14 122 L66 150 M386 122 L334 150" />
     <text className="tee__logo" x="200" y="168" textAnchor="middle">
-      le Kreuzbergois
+      <tspan className="tee__le">le</tspan>
+      <tspan dx="3">Kreuzbergois</tspan>
     </text>
   </svg>
 );
