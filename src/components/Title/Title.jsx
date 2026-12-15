@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { SUBTITLE_WORDS as WORDS } from "./subtitleWords";
 import "./Title.less";
 
-const INTERVAL_MS = 3000;
+const READ_MS = 2500; // time a phrase stays still once all its letters landed
 const FLAP_MS = 70; // time per flap, like the clack of a station board
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
@@ -72,12 +72,14 @@ export const Title = () => {
   const cells = useSplitFlap(WORDS[index]);
 
   useEffect(() => {
-    const timer = setInterval(
+    // The last letter flips up to length + 3 times before landing.
+    const settleMs = (WORDS[index].length + 4) * FLAP_MS;
+    const timer = setTimeout(
       () => setIndex((i) => (i + 1) % WORDS.length),
-      INTERVAL_MS
+      settleMs + READ_MS
     );
-    return () => clearInterval(timer);
-  }, []);
+    return () => clearTimeout(timer);
+  }, [index]);
 
   return (
     <div className="brand">
